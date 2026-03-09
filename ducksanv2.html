@@ -1,0 +1,2887 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>🪿 Duckさんの大陸横断救出記</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&family=Black+Han+Sans&family=Gaegu:wght@400;700&display=swap');
+
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{
+  width:100%;height:100%;overflow:hidden;
+  background:#0a0a12;
+  touch-action:none;
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+}
+
+/* ============================================
+   GAME VIEWPORT - fixed aspect ratio
+   ============================================ */
+#viewport{
+  position:absolute;
+  top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  width:100vw;height:100vh;
+  max-width:480px;max-height:100vh;
+  overflow:hidden;
+  background:#000;
+  border-radius:0;
+}
+@media(min-width:500px){
+  #viewport{max-height:900px;border-radius:20px;box-shadow:0 0 60px rgba(255,160,30,0.15)}
+}
+/* Safe area for notched phones */
+@supports(padding:env(safe-area-inset-bottom)){
+  .touch-controls{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  .dlg-overlay{bottom:calc(76px + env(safe-area-inset-bottom))}
+}
+
+/* ============================================
+   SCREENS
+   ============================================ */
+.screen{
+  position:absolute;inset:0;
+  display:none;
+  flex-direction:column;
+  align-items:center;justify-content:center;
+}
+.screen.active{display:flex}
+
+/* ============================================
+   TITLE SCREEN
+   ============================================ */
+#titleScreen{
+  background:linear-gradient(170deg,#ffecd2 0%,#fcb69f 50%,#ff9a9e 100%);
+  overflow:hidden;
+}
+#titleScreen::before{
+  content:'';position:absolute;inset:0;
+  background:
+    radial-gradient(circle at 20% 80%,rgba(255,255,255,0.3) 0%,transparent 50%),
+    radial-gradient(circle at 80% 20%,rgba(255,200,100,0.4) 0%,transparent 40%);
+}
+.title-scene{
+  position:relative;z-index:2;
+  display:flex;flex-direction:column;
+  align-items:center;gap:8px;
+}
+.title-duck-wrap{
+  width:140px;height:140px;
+  position:relative;
+  animation:titleFloat 3s ease-in-out infinite;
+  display:flex;align-items:center;justify-content:center;
+}
+.title-duck-wrap .duck-char{
+  position:relative;
+  transform:scale(2);
+  transform-origin:center center;
+}
+@keyframes titleFloat{
+  0%,100%{transform:translateY(0) rotate(-2deg)}
+  50%{transform:translateY(-15px) rotate(2deg)}
+}
+.title-shadow{
+  position:absolute;bottom:-10px;left:50%;
+  transform:translateX(-50%);
+  width:80px;height:16px;
+  background:rgba(0,0,0,0.1);
+  border-radius:50%;
+  animation:shadowPulse 3s ease-in-out infinite;
+}
+@keyframes shadowPulse{
+  0%,100%{transform:translateX(-50%) scale(1);opacity:0.15}
+  50%{transform:translateX(-50%) scale(0.7);opacity:0.08}
+}
+.title-text{
+  font-family:'Black Han Sans',sans-serif;
+  font-size:28px;color:#3a2518;
+  text-shadow:0 2px 0 rgba(255,255,255,0.4);
+  text-align:center;line-height:1.3;
+  z-index:2;margin-top:10px;
+}
+.title-sub{
+  font-family:'Gaegu',cursive;
+  font-size:15px;color:#6b4226;
+  text-align:center;z-index:2;
+  opacity:0.8;
+}
+.btn-start{
+  margin-top:30px;z-index:2;
+  padding:14px 44px;
+  background:#3a2518;color:#ffecd2;
+  border:none;border-radius:40px;
+  font-family:'Black Han Sans',sans-serif;
+  font-size:18px;letter-spacing:3px;
+  cursor:pointer;
+  box-shadow:0 6px 20px rgba(58,37,24,0.3);
+  transition:all 0.2s;
+  position:relative;overflow:hidden;
+}
+.btn-start::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,0.15),transparent);
+  transform:translateX(-100%);
+  animation:btnShine 3s infinite;
+}
+@keyframes btnShine{0%,80%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.btn-start:active{transform:scale(0.95);box-shadow:0 3px 10px rgba(58,37,24,0.3)}
+
+/* Floating petals on title */
+.petal{
+  position:absolute;z-index:1;
+  width:12px;height:12px;
+  border-radius:50% 0 50% 50%;
+  opacity:0.4;
+  animation:petalFall linear infinite;
+}
+@keyframes petalFall{
+  0%{transform:translateY(-20px) rotate(0deg);opacity:0}
+  10%{opacity:0.4}
+  90%{opacity:0.4}
+  100%{transform:translateY(calc(100vh + 20px)) rotate(720deg);opacity:0}
+}
+
+/* ============================================
+   GAME SCREEN
+   ============================================ */
+#gameScreen{background:#000}
+
+/* ===== MAP LAYERS ===== */
+.map-container{
+  position:absolute;inset:0;
+  overflow:hidden;
+}
+
+/* ----- JAPAN ROOM MAP ----- */
+.map-japan{
+  position:absolute;inset:0;
+}
+.japan-sky{
+  position:absolute;top:0;left:0;right:0;height:45%;
+  background:linear-gradient(180deg,#a8d8ea 0%,#c9e8f5 60%,#e8f4f8 100%);
+}
+.japan-clouds{position:absolute;top:0;left:0;right:0;height:45%;overflow:hidden}
+.cloud{
+  position:absolute;
+  background:#fff;border-radius:50px;
+  opacity:0.7;
+}
+.cloud::before,.cloud::after{
+  content:'';position:absolute;background:#fff;border-radius:50%;
+}
+.cloud-1{width:80px;height:28px;top:15%;left:-80px;animation:cloudDrift 25s linear infinite}
+.cloud-1::before{width:36px;height:36px;top:-18px;left:14px}
+.cloud-1::after{width:28px;height:28px;top:-12px;left:40px}
+.cloud-2{width:60px;height:22px;top:25%;left:-60px;animation:cloudDrift 35s 8s linear infinite;opacity:0.5}
+.cloud-2::before{width:28px;height:28px;top:-14px;left:10px}
+.cloud-2::after{width:22px;height:22px;top:-10px;left:30px}
+@keyframes cloudDrift{0%{left:-100px}100%{left:calc(100% + 100px)}}
+
+/* Mountain */
+.mountain{
+  position:absolute;bottom:0;right:8%;z-index:1;
+  width:0;height:0;
+  border-left:55px solid transparent;
+  border-right:55px solid transparent;
+  border-bottom:70px solid #90b0c8;
+  opacity:0.25;
+}
+.mountain::after{
+  content:'';position:absolute;top:5px;left:-14px;
+  width:0;height:0;
+  border-left:14px solid transparent;
+  border-right:14px solid transparent;
+  border-bottom:18px solid rgba(255,255,255,0.6);
+}
+
+/* Room walls & floor */
+.japan-wall{
+  position:absolute;top:45%;left:0;right:0;height:30%;
+  background:linear-gradient(180deg,#f5e6d3 0%,#e8d5c0 100%);
+  border-top:3px solid #d4c0a8;
+}
+/* Tatami pattern */
+.japan-floor{
+  position:absolute;bottom:0;left:0;right:0;height:25%;
+  background:
+    repeating-linear-gradient(90deg,#b5c98a 0,#b5c98a 49%,#a8bc7e 49%,#a8bc7e 50%,#b8cc8e 50%,#b8cc8e 99%,#a8bc7e 99%,#a8bc7e 100%);
+  background-size:50% 100%;
+  border-top:4px solid #8a7a5a;
+}
+/* Window */
+.japan-window{
+  position:absolute;top:15%;left:15%;
+  width:70px;height:65px;
+  background:linear-gradient(180deg,#c5dff0 0%,#a8d8ea 100%);
+  border:4px solid #8a7a5a;
+  border-radius:2px;
+}
+.japan-window::before{
+  content:'';position:absolute;
+  top:0;left:50%;width:3px;height:100%;
+  background:#8a7a5a;transform:translateX(-50%);
+}
+.japan-window::after{
+  content:'';position:absolute;
+  top:50%;left:0;width:100%;height:3px;
+  background:#8a7a5a;transform:translateY(-50%);
+}
+/* Shelf */
+.japan-shelf{
+  position:absolute;top:50%;right:12%;
+  width:55px;height:6px;
+  background:#8a7a5a;border-radius:1px;
+  box-shadow:0 2px 4px rgba(0,0,0,0.15);
+}
+/* Maneki neko on shelf */
+.maneki{
+  position:absolute;top:-22px;left:10px;
+  width:18px;height:22px;
+  background:#fff;border-radius:9px 9px 4px 4px;
+}
+.maneki::before{
+  content:'';position:absolute;top:-5px;left:2px;
+  width:0;height:0;
+  border-left:4px solid transparent;border-right:4px solid transparent;
+  border-bottom:7px solid #fff;
+}
+.maneki::after{
+  content:'';position:absolute;top:-5px;right:2px;
+  width:0;height:0;
+  border-left:4px solid transparent;border-right:4px solid transparent;
+  border-bottom:7px solid #fff;
+}
+.maneki-face{
+  position:absolute;top:5px;left:3px;right:3px;height:10px;
+}
+.maneki-eye{
+  width:3px;height:3px;background:#333;border-radius:50%;
+  position:absolute;top:2px;
+}
+.maneki-eye.l{left:3px}
+.maneki-eye.r{right:3px}
+.maneki-paw{
+  position:absolute;top:6px;right:-3px;
+  width:6px;height:10px;
+  background:#fff;border-radius:3px;
+  transform-origin:top center;
+  animation:paw 1s ease-in-out infinite;
+}
+@keyframes paw{0%,100%{transform:rotate(-20deg)}50%{transform:rotate(20deg)}}
+
+/* Kotatsu - CSS drawn */
+.kotatsu{
+  position:absolute;bottom:25%;left:50%;
+  transform:translateX(-50%);z-index:3;
+}
+.kotatsu-blanket{
+  width:130px;height:35px;
+  background:linear-gradient(135deg,#c0392b,#e74c3c);
+  border-radius:8px;
+  position:relative;
+  box-shadow:0 4px 12px rgba(0,0,0,0.2);
+}
+.kotatsu-blanket::before{
+  content:'';position:absolute;inset:4px;
+  border:1px solid rgba(255,255,255,0.2);
+  border-radius:5px;
+}
+.kotatsu-top{
+  position:absolute;top:-8px;left:-5px;
+  width:140px;height:12px;
+  background:linear-gradient(180deg,#a0522d,#8B4513);
+  border-radius:3px;
+  box-shadow:0 2px 6px rgba(0,0,0,0.2);
+}
+.kotatsu-leg{
+  position:absolute;bottom:-18px;
+  width:6px;height:18px;
+  background:#8B4513;border-radius:0 0 2px 2px;
+}
+.kotatsu-leg.kl1{left:12px}
+.kotatsu-leg.kl2{right:12px}
+/* Mikan on kotatsu */
+.mikan{
+  position:absolute;top:-16px;left:50px;
+  width:14px;height:12px;
+  background:#ff8c00;border-radius:50%;
+}
+.mikan::after{
+  content:'';position:absolute;top:-3px;left:5px;
+  width:4px;height:4px;background:#4caf50;border-radius:1px;
+}
+/* Tea cup */
+.teacup{
+  position:absolute;top:-14px;right:20px;
+  width:12px;height:10px;
+  background:#e8e8e0;border-radius:0 0 4px 4px;
+  border:2px solid #d0d0c8;border-top:none;
+}
+.teacup::before{
+  content:'';position:absolute;top:1px;right:-7px;
+  width:6px;height:6px;border:2px solid #d0d0c8;
+  border-radius:50%;border-left:none;
+}
+.teacup-steam{
+  position:absolute;top:-10px;left:3px;
+  width:2px;height:8px;
+  background:rgba(255,255,255,0.4);
+  border-radius:2px;
+  animation:steam 2s ease-in-out infinite;
+}
+@keyframes steam{
+  0%{opacity:0;transform:translateY(0) scaleY(0.5)}
+  50%{opacity:0.6;transform:translateY(-5px) scaleY(1)}
+  100%{opacity:0;transform:translateY(-12px) scaleY(0.5)}
+}
+
+/* ----- FACTORY OUTSIDE MAP ----- */
+.map-factory{position:absolute;inset:0}
+.factory-sky{
+  position:absolute;top:0;left:0;right:0;height:50%;
+  background:linear-gradient(180deg,#4a4a5a 0%,#6a6a7a 40%,#8a8a9a 100%);
+}
+.factory-building{
+  position:absolute;top:10%;right:5%;z-index:2;
+  width:160px;height:200px;
+  background:linear-gradient(180deg,#555 0%,#4a4a4a 100%);
+  border:2px solid #3a3a3a;
+}
+.factory-roof{
+  position:absolute;top:-15px;left:-5px;right:-5px;height:15px;
+  background:#3a3a3a;
+}
+.factory-chimney{
+  position:absolute;top:-55px;right:20px;
+  width:22px;height:55px;
+  background:#444;border:2px solid #333;
+}
+.factory-smoke{
+  position:absolute;top:-20px;left:50%;transform:translateX(-50%);
+  width:18px;height:18px;
+  background:rgba(180,180,180,0.5);
+  border-radius:50%;
+  animation:smoke 3s ease-out infinite;
+}
+.factory-smoke:nth-child(2){animation-delay:1s;width:14px;height:14px;top:-30px}
+.factory-smoke:nth-child(3){animation-delay:2s;width:10px;height:10px;top:-15px;left:30%}
+@keyframes smoke{
+  0%{opacity:0.6;transform:translateX(-50%) translateY(0) scale(1)}
+  100%{opacity:0;transform:translateX(-50%) translateY(-40px) scale(2.5)}
+}
+.factory-window{
+  position:absolute;
+  width:20px;height:25px;
+  background:#2a3a4a;
+  border:2px solid #333;
+}
+.factory-window::after{
+  content:'';position:absolute;
+  top:0;left:50%;width:2px;height:100%;
+  background:#333;transform:translateX(-50%);
+}
+.factory-door{
+  position:absolute;bottom:0;left:50%;transform:translateX(-50%);
+  width:40px;height:55px;
+  background:#3a3a3a;
+  border:2px solid #2a2a2a;
+  border-bottom:none;
+  border-radius:3px 3px 0 0;
+}
+.factory-door::after{
+  content:'';position:absolute;top:50%;right:6px;
+  width:5px;height:5px;
+  background:#888;border-radius:50%;
+}
+.factory-sign{
+  position:absolute;top:20px;left:50%;transform:translateX(-50%);
+  background:#c0392b;color:#fff;
+  font-family:'Black Han Sans',sans-serif;
+  font-size:7px;padding:3px 8px;
+  border-radius:2px;white-space:nowrap;
+  letter-spacing:1px;
+}
+/* Factory ground */
+.factory-ground{
+  position:absolute;bottom:0;left:0;right:0;height:22%;
+  background:linear-gradient(180deg,#5a5a5a 0%,#4a4a4a 100%);
+  border-top:3px solid #3a3a3a;
+}
+/* Boxes */
+.cargo-box{
+  position:absolute;z-index:3;
+  background:linear-gradient(135deg,#8B7355,#6b5a42);
+  border:2px solid #5a4a32;
+  border-radius:2px;
+}
+.cargo-box::before{
+  content:'';position:absolute;
+  top:50%;left:0;right:0;height:2px;
+  background:#5a4a32;
+}
+.cargo-box::after{
+  content:'';position:absolute;
+  left:50%;top:0;bottom:0;width:2px;
+  background:#5a4a32;
+}
+/* Lamp post */
+.lamp-post{
+  position:absolute;bottom:22%;z-index:2;
+}
+.lamp-pole{
+  width:4px;height:70px;
+  background:linear-gradient(180deg,#555,#444);
+  margin:0 auto;
+}
+.lamp-head{
+  width:18px;height:10px;
+  background:#444;border-radius:2px 2px 0 0;
+  position:relative;margin:0 auto;
+}
+.lamp-glow{
+  position:absolute;bottom:-3px;left:50%;transform:translateX(-50%);
+  width:30px;height:30px;
+  background:radial-gradient(circle,rgba(255,200,100,0.25) 0%,transparent 70%);
+  border-radius:50%;
+}
+
+/* ----- FACTORY INSIDE MAP ----- */
+.map-factory-in{position:absolute;inset:0}
+.factory-in-bg{
+  position:absolute;inset:0;
+  background:linear-gradient(180deg,#2a2a30 0%,#333338 50%,#3a3a40 100%);
+}
+/* Steel beams */
+.steel-beam{
+  position:absolute;height:100%;width:6px;
+  background:linear-gradient(90deg,#4a4a50,#555560,#4a4a50);
+  z-index:1;
+}
+.steel-beam::before{
+  content:'';position:absolute;top:30%;left:-8px;
+  width:22px;height:4px;background:#4a4a50;
+}
+.steel-beam::after{
+  content:'';position:absolute;top:60%;left:-8px;
+  width:22px;height:4px;background:#4a4a50;
+}
+/* Pipes */
+.pipe{
+  position:absolute;height:8px;
+  background:linear-gradient(180deg,#666,#555,#666);
+  border-radius:4px;z-index:1;
+}
+.pipe::before{
+  content:'';position:absolute;left:0;top:-2px;
+  width:12px;height:12px;background:#555;
+  border-radius:2px;border:1px solid #444;
+}
+/* Warning stripes */
+.warning-stripe{
+  position:absolute;bottom:22%;left:0;right:0;height:8px;
+  background:repeating-linear-gradient(
+    -45deg,#e8c31a 0,#e8c31a 8px,#222 8px,#222 16px
+  );z-index:2;
+}
+/* Conveyor belt */
+.conveyor-belt{
+  position:absolute;bottom:0;left:0;right:0;height:22%;
+  background:linear-gradient(180deg,#444 0%,#3a3a3a 50%,#333 100%);
+  border-top:3px solid #555;
+  z-index:2;
+}
+.conveyor-rollers{
+  position:absolute;top:3px;left:0;right:0;height:12px;
+  background:repeating-linear-gradient(
+    90deg,#4a4a4a 0,#4a4a4a 18px,#555 18px,#555 20px
+  );
+  animation:conveyorRoll 0.8s linear infinite;
+}
+@keyframes conveyorRoll{from{background-position:0 0}to{background-position:20px 0}}
+/* Hanging light */
+.hanging-light{
+  position:absolute;top:0;z-index:3;
+}
+.light-wire{
+  width:2px;height:40px;background:#555;
+  margin:0 auto;
+}
+.light-fixture{
+  width:24px;height:10px;
+  background:linear-gradient(180deg,#555,#444);
+  border-radius:0 0 4px 4px;
+  margin:0 auto;position:relative;
+}
+.light-cone{
+  position:absolute;top:10px;left:50%;transform:translateX(-50%);
+  width:60px;height:80px;
+  background:linear-gradient(180deg,rgba(255,220,150,0.15) 0%,transparent 100%);
+  clip-path:polygon(35% 0%,65% 0%,100% 100%,0% 100%);
+}
+
+/* ============================================
+   DUCK CHARACTER (CSS-drawn, detailed)
+   ============================================ */
+.duck-char{
+  position:absolute;z-index:10;
+  width:52px;height:70px;
+  transition:none;
+}
+/* Idle breathing */
+.duck-char.idle{animation:duckIdle 2.5s ease-in-out infinite}
+@keyframes duckIdle{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(-2px)}
+}
+/* Walking */
+.duck-char.walk{animation:duckWalk 0.35s ease-in-out infinite alternate}
+@keyframes duckWalk{
+  0%{transform:translateY(0)}
+  100%{transform:translateY(-3px)}
+}
+.duck-char.face-left .duck-inner{transform:scaleX(-1)}
+
+.duck-inner{
+  position:relative;width:100%;height:100%;
+  transition:transform 0.1s;
+}
+
+/* Body */
+.dk-body{
+  position:absolute;bottom:12px;left:4px;
+  width:44px;height:28px;
+  background:radial-gradient(ellipse at 60% 40%,#ffffff,#f8f5f0,#efe8dd);
+  border-radius:50%;
+  box-shadow:
+    inset -3px -3px 6px rgba(180,160,130,0.15),
+    0 3px 8px rgba(0,0,0,0.12);
+}
+/* Wing */
+.dk-wing{
+  position:absolute;top:4px;left:6px;
+  width:24px;height:14px;
+  background:radial-gradient(ellipse at 50% 30%,#f8f5f0,#ede5d8);
+  border-radius:50%;
+  box-shadow:0 1px 3px rgba(0,0,0,0.06);
+  transform-origin:right center;
+  transition:transform 0.3s;
+}
+.duck-char.walk .dk-wing{animation:wingFlap 0.35s ease-in-out infinite alternate}
+@keyframes wingFlap{0%{transform:rotate(-3deg)}100%{transform:rotate(5deg)}}
+/* Tail */
+.dk-tail{
+  position:absolute;bottom:22px;left:-2px;
+  width:12px;height:8px;
+  background:#f0ebe3;
+  border-radius:50%;
+  transform:rotate(-20deg);
+}
+/* Neck */
+.dk-neck{
+  position:absolute;bottom:28px;right:6px;
+  width:14px;height:24px;
+  background:linear-gradient(90deg,#f5f0e8,#faf8f5,#f0ebe3);
+  border-radius:7px;
+  transform:rotate(8deg);
+  transform-origin:bottom center;
+}
+/* Head */
+.dk-head{
+  position:absolute;bottom:46px;right:2px;
+  width:24px;height:20px;
+  background:radial-gradient(ellipse at 50% 40%,#ffffff,#f8f5f0);
+  border-radius:50%;
+  box-shadow:0 1px 4px rgba(0,0,0,0.08);
+}
+/* Eye */
+.dk-eye{
+  position:absolute;top:6px;right:5px;
+  width:4px;height:5px;
+  background:#1a1a1a;
+  border-radius:50%;
+}
+.dk-eye::after{
+  content:'';position:absolute;top:0;right:0;
+  width:2px;height:2px;
+  background:#fff;border-radius:50%;
+}
+/* Blink */
+.duck-char.idle .dk-eye{animation:duckBlink 4s ease-in-out infinite}
+@keyframes duckBlink{
+  0%,42%,46%,100%{transform:scaleY(1)}
+  44%{transform:scaleY(0.1)}
+}
+/* Blush */
+.dk-blush{
+  position:absolute;top:10px;right:2px;
+  width:6px;height:4px;
+  background:rgba(255,150,150,0.35);
+  border-radius:50%;
+}
+/* Beak */
+.dk-beak{
+  position:absolute;bottom:3px;right:-6px;
+  width:14px;height:7px;
+  background:linear-gradient(180deg,#ffb347,#ff9f1c);
+  border-radius:6px;
+  box-shadow:0 1px 2px rgba(0,0,0,0.1);
+}
+.dk-beak-top{
+  position:absolute;top:-1px;left:0;right:0;
+  height:4px;
+  background:linear-gradient(180deg,#ffc04d,#ffb347);
+  border-radius:4px 4px 0 0;
+}
+/* Legs */
+.dk-legs{
+  position:absolute;bottom:0;left:14px;
+  width:30px;height:14px;
+}
+.dk-leg{
+  position:absolute;bottom:0;
+  width:4px;height:12px;
+  background:linear-gradient(180deg,#ffb347,#ff9f1c);
+  border-radius:2px;
+  transform-origin:top center;
+}
+.dk-leg.leg-l{left:4px}
+.dk-leg.leg-r{right:4px}
+.dk-foot{
+  position:absolute;bottom:-3px;left:-3px;
+  width:10px;height:4px;
+  background:#ff9f1c;
+  border-radius:3px;
+}
+.duck-char.walk .dk-leg.leg-l{animation:legWalkL 0.35s ease-in-out infinite alternate}
+.duck-char.walk .dk-leg.leg-r{animation:legWalkR 0.35s ease-in-out infinite alternate}
+@keyframes legWalkL{0%{transform:rotate(-18deg)}100%{transform:rotate(18deg)}}
+@keyframes legWalkR{0%{transform:rotate(18deg)}100%{transform:rotate(-18deg)}}
+
+/* MADE IN CHINA tag - hidden by default */
+.dk-tag{
+  position:absolute;bottom:14px;left:-4px;
+  padding:1px 3px;
+  background:#fff;
+  border:1px solid #cc0000;
+  border-radius:1px;
+  font-size:4px;font-weight:900;
+  color:#cc0000;
+  white-space:nowrap;
+  transform:rotate(-15deg);
+  opacity:0;
+  transition:opacity 0.3s;
+  pointer-events:none;
+  font-family:Arial,sans-serif;
+  line-height:1.2;
+}
+.dk-tag.visible{
+  opacity:1;
+  animation:tagAlarm 0.4s ease-in-out 6 alternate;
+}
+@keyframes tagAlarm{
+  0%{background:#fff;color:#cc0000;box-shadow:none}
+  100%{background:#cc0000;color:#fff;box-shadow:0 0 8px rgba(255,0,0,0.6),0 0 16px rgba(255,0,0,0.3)}
+}
+.dk-tag.faded{
+  opacity:0;
+  animation:none;
+}
+
+/* ============================================
+   GUARD DOG (CSS-drawn, proper proportions)
+   ============================================ */
+.guard-dog{
+  position:absolute;z-index:8;
+  width:80px;height:62px;
+}
+.dog-inner{position:relative;width:100%;height:100%;transform:scaleX(-1)}
+
+/* Main body - shorter torso */
+.dog-body{
+  position:absolute;bottom:14px;left:12px;
+  width:38px;height:24px;
+  background:linear-gradient(180deg,#b8922e,#9a7a20,#856b1a);
+  border-radius:12px;
+  box-shadow:0 2px 6px rgba(0,0,0,0.25);
+}
+/* Hip / Rump - rounded rear end */
+.dog-hip{
+  position:absolute;bottom:12px;right:10px;
+  width:28px;height:28px;
+  background:radial-gradient(ellipse at 45% 45%,#b8922e,#9a7a20,#856b1a);
+  border-radius:50% 60% 40% 45%;
+  box-shadow:0 2px 4px rgba(0,0,0,0.15);
+}
+/* Chest - front part is slightly bigger */
+.dog-chest{
+  position:absolute;bottom:12px;left:4px;
+  width:20px;height:28px;
+  background:linear-gradient(180deg,#c4a030,#a88a22);
+  border-radius:10px 6px 6px 8px;
+}
+
+/* Head - distinct from body with proper shape */
+.dog-head{
+  position:absolute;bottom:28px;left:-6px;
+  width:24px;height:22px;
+  background:radial-gradient(ellipse at 50% 40%,#c4a030,#9a7a20);
+  border-radius:12px 12px 8px 8px;
+}
+
+/* Snout - protruding forward */
+.dog-snout{
+  position:absolute;bottom:0;left:-10px;
+  width:16px;height:12px;
+  background:linear-gradient(180deg,#b89428,#a08020);
+  border-radius:8px 8px 6px 6px;
+}
+/* Nose */
+.dog-nose{
+  position:absolute;top:2px;left:1px;
+  width:7px;height:5px;
+  background:#1a1a1a;
+  border-radius:4px 4px 3px 3px;
+}
+/* Mouth line */
+.dog-mouth{
+  position:absolute;bottom:2px;left:4px;
+  width:8px;height:0;
+  border-bottom:1.5px solid rgba(0,0,0,0.3);
+  border-radius:0 0 4px 4px;
+}
+
+/* Eyes */
+.dog-eye{
+  position:absolute;top:7px;left:5px;
+  width:5px;height:5px;
+  background:#1a1a1a;border-radius:50%;
+}
+.dog-eye::after{
+  content:'';position:absolute;top:1px;right:1px;
+  width:2px;height:2px;background:#fff;border-radius:50%;
+}
+/* Eyebrow - gives fierce look */
+.dog-brow{
+  position:absolute;top:4px;left:3px;
+  width:8px;height:2px;
+  background:#7a6014;border-radius:2px;
+  transform:rotate(-8deg);
+}
+
+/* Ears - pointy triangular */
+.dog-ear{
+  position:absolute;top:-8px;
+  width:10px;height:14px;
+  background:linear-gradient(180deg,#856b1a,#6b5510);
+  border-radius:3px 3px 1px 1px;
+  transform-origin:bottom center;
+  clip-path:polygon(50% 0%,100% 100%,0% 100%);
+}
+.dog-ear.ear-l{left:2px;transform:rotate(-8deg)}
+.dog-ear.ear-r{left:13px;transform:rotate(8deg)}
+/* Inner ear */
+.dog-ear::after{
+  content:'';position:absolute;top:4px;left:3px;
+  width:4px;height:7px;
+  background:rgba(180,130,80,0.5);
+  clip-path:polygon(50% 0%,100% 100%,0% 100%);
+}
+
+/* Collar */
+.dog-collar{
+  position:absolute;bottom:24px;left:2px;
+  width:16px;height:5px;
+  background:linear-gradient(180deg,#e53935,#c62828);
+  border-radius:3px;
+  z-index:2;
+}
+.dog-collar-tag{
+  position:absolute;bottom:-3px;left:6px;
+  width:4px;height:4px;
+  background:#ffd700;border-radius:50%;
+}
+
+/* Tail - curves up from the hip */
+.dog-tail{
+  position:absolute;bottom:32px;right:12px;
+  width:5px;height:16px;
+  background:linear-gradient(0deg,#9a7a20,#7a6014);
+  border-radius:3px;
+  transform-origin:bottom center;
+  transform:rotate(-25deg);
+  animation:tailWag 0.3s ease-in-out infinite alternate;
+}
+.dog-tail::after{
+  content:'';position:absolute;top:-2px;left:0;
+  width:5px;height:6px;
+  background:#7a6014;border-radius:3px;
+  transform:rotate(-15deg);
+}
+@keyframes tailWag{0%{transform:rotate(-35deg)}100%{transform:rotate(-5deg)}}
+
+/* Legs - thicker, more realistic */
+.dog-leg{
+  position:absolute;bottom:0;
+  width:6px;height:16px;
+  background:linear-gradient(180deg,#9a7a20,#856b1a);
+  border-radius:3px 3px 2px 2px;
+}
+.dog-paw{
+  position:absolute;bottom:-2px;left:-1px;
+  width:8px;height:4px;
+  background:#7a6014;border-radius:3px;
+}
+.dog-leg.dl-fl{left:6px}
+.dog-leg.dl-fr{left:16px}
+.dog-leg.dl-bl{right:16px}
+.dog-leg.dl-br{right:24px}
+
+/* Idle breathing */
+.guard-dog{animation:dogBreath 2s ease-in-out infinite}
+@keyframes dogBreath{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(-1px)}
+}
+
+/* Alert state - ears perk up, body tenses */
+.guard-dog.alert{animation:dogAlert 0.3s ease-out forwards}
+@keyframes dogAlert{
+  0%{transform:translateY(0)}
+  50%{transform:translateY(-4px)}
+  100%{transform:translateY(-2px)}
+}
+.guard-dog.alert .dog-ear.ear-l{animation:earPerk 0.5s ease-in-out infinite alternate}
+.guard-dog.alert .dog-ear.ear-r{animation:earPerk 0.5s 0.08s ease-in-out infinite alternate}
+@keyframes earPerk{0%{transform:rotate(-8deg)}100%{transform:rotate(-20deg) translateY(-2px)}}
+/* Sniffing */
+.guard-dog.sniff .dog-snout{animation:sniffAnim 0.3s ease-in-out 4}
+@keyframes sniffAnim{0%,100%{transform:translateX(0)}50%{transform:translateX(-2px)}}
+
+/* ============================================
+   EMS BOX (CSS-drawn)
+   ============================================ */
+.ems-box{
+  position:absolute;z-index:12;
+  width:60px;height:48px;
+  display:none;
+}
+.ems-body{
+  width:100%;height:100%;
+  background:linear-gradient(135deg,#1565C0,#1976D2,#1E88E5);
+  border:2px solid #0D47A1;
+  border-radius:3px;
+  position:relative;
+  box-shadow:0 3px 10px rgba(0,0,0,0.3);
+}
+.ems-label{
+  position:absolute;top:4px;left:4px;right:4px;
+  background:#fff;border-radius:1px;
+  padding:2px;
+  font-size:5px;font-weight:900;
+  color:#c0392b;text-align:center;
+  line-height:1.3;
+  font-family:Arial,sans-serif;
+}
+.ems-stripe{
+  position:absolute;bottom:4px;left:4px;right:4px;
+  height:4px;
+  background:repeating-linear-gradient(90deg,#c0392b 0,#c0392b 4px,#fff 4px,#fff 8px);
+}
+.ems-tape{
+  position:absolute;top:50%;left:-4px;right:-4px;
+  height:6px;background:rgba(200,180,130,0.6);
+  transform:translateY(-50%);
+}
+
+/* ============================================
+   DIALOGUE SYSTEM
+   ============================================ */
+.dlg-overlay{
+  position:absolute;bottom:76px;left:0;right:0;
+  z-index:100;
+  padding:8px;
+  display:none;
+}
+.dlg-overlay.show{display:block}
+.dlg-box{
+  background:rgba(8,8,15,0.92);
+  border:2px solid rgba(255,180,70,0.6);
+  border-radius:12px;
+  padding:12px 14px 10px;
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+  position:relative;
+  box-shadow:0 -4px 20px rgba(0,0,0,0.4);
+  min-height:75px;
+}
+.dlg-speaker{
+  font-family:'Black Han Sans',sans-serif;
+  font-size:13px;
+  color:#ffb347;
+  margin-bottom:4px;
+}
+.dlg-text{
+  font-family:'Gaegu',cursive;
+  font-size:15px;
+  line-height:1.5;
+  color:#eee;
+  min-height:36px;
+}
+.dlg-indicator{
+  position:absolute;bottom:6px;right:12px;
+  width:8px;height:8px;
+  border-right:2px solid #ffb347;
+  border-bottom:2px solid #ffb347;
+  transform:rotate(45deg);
+  animation:dlgBounce 0.8s ease-in-out infinite;
+}
+@keyframes dlgBounce{0%,100%{transform:rotate(45deg) translate(0)}50%{transform:rotate(45deg) translate(2px,2px)}}
+
+/* Speaker portrait */
+.dlg-portrait{
+  position:absolute;top:-28px;left:10px;
+  width:36px;height:36px;
+  background:rgba(8,8,15,0.9);
+  border:2px solid rgba(255,180,70,0.6);
+  border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;
+}
+
+/* ============================================
+   CHOICE PANEL
+   ============================================ */
+.choice-panel{
+  position:absolute;inset:0;z-index:110;
+  display:none;
+  flex-direction:column;
+  align-items:center;justify-content:center;
+  background:rgba(0,0,0,0.6);
+  backdrop-filter:blur(4px);
+  -webkit-backdrop-filter:blur(4px);
+  padding:20px;
+}
+.choice-panel.show{display:flex}
+.choice-title{
+  font-family:'Black Han Sans',sans-serif;
+  font-size:16px;color:#ffb347;
+  text-align:center;margin-bottom:14px;
+  text-shadow:0 2px 8px rgba(0,0,0,0.5);
+}
+.choice-btn{
+  width:100%;max-width:340px;
+  padding:14px 18px;margin:5px 0;
+  background:rgba(20,20,30,0.9);
+  border:2px solid rgba(255,180,70,0.4);
+  border-radius:12px;
+  color:#eee;font-family:'Gaegu',cursive;
+  font-size:15px;cursor:pointer;
+  transition:all 0.15s;
+  text-align:left;
+  -webkit-tap-highlight-color:transparent;
+}
+.choice-btn:active{
+  background:rgba(255,180,70,0.3);
+  border-color:#ffb347;
+  transform:scale(0.97);
+}
+
+/* ============================================
+   STAGE BANNER
+   ============================================ */
+.stage-banner{
+  position:absolute;inset:0;z-index:120;
+  display:none;
+  flex-direction:column;
+  align-items:center;justify-content:center;
+  background:rgba(0,0,0,0.75);
+  backdrop-filter:blur(6px);
+  -webkit-backdrop-filter:blur(6px);
+}
+.stage-banner.show{display:flex}
+.banner-stage{
+  font-family:'Black Han Sans',sans-serif;
+  font-size:14px;color:#ffb347;
+  letter-spacing:4px;
+  opacity:0;
+  animation:bannerIn 0.6s 0.2s forwards;
+}
+.banner-title{
+  font-family:'Black Han Sans',sans-serif;
+  font-size:26px;color:#fff;
+  margin-top:6px;
+  text-shadow:0 3px 12px rgba(0,0,0,0.5);
+  opacity:0;
+  animation:bannerIn 0.6s 0.5s forwards;
+}
+.banner-sub{
+  font-family:'Gaegu',cursive;
+  font-size:14px;color:rgba(255,255,255,0.6);
+  margin-top:8px;
+  opacity:0;
+  animation:bannerIn 0.6s 0.8s forwards;
+}
+@keyframes bannerIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* ============================================
+   HUD
+   ============================================ */
+.game-hud{
+  position:absolute;top:0;left:0;right:0;
+  z-index:50;padding:8px 10px;
+  display:none;
+  justify-content:space-between;align-items:center;
+  pointer-events:none;
+}
+.game-hud.show{display:flex}
+.hud-left{
+  display:flex;align-items:center;gap:6px;
+  background:rgba(0,0,0,0.5);
+  padding:4px 10px;border-radius:14px;
+  backdrop-filter:blur(4px);
+}
+.hud-duck-icon{font-size:16px}
+.hud-hp{
+  width:70px;height:8px;
+  background:rgba(255,255,255,0.15);
+  border-radius:4px;overflow:hidden;
+}
+.hud-hp-fill{
+  height:100%;
+  background:linear-gradient(90deg,#66bb6a,#4caf50);
+  border-radius:4px;
+  transition:width 0.5s;
+}
+.hud-right{
+  background:rgba(0,0,0,0.5);
+  padding:4px 10px;border-radius:14px;
+  font-family:'Black Han Sans',sans-serif;
+  font-size:11px;color:#ffb347;
+  backdrop-filter:blur(4px);
+}
+
+/* ============================================
+   TOUCH CONTROLS
+   ============================================ */
+.touch-controls{
+  position:absolute;bottom:0;left:0;right:0;
+  z-index:200;
+  display:flex;justify-content:space-between;
+  align-items:flex-end;
+  padding:10px 14px 14px;
+  pointer-events:none;
+  background:linear-gradient(0deg,rgba(0,0,0,0.4) 0%,transparent 100%);
+}
+.touch-dpad{
+  display:flex;gap:6px;pointer-events:auto;
+}
+.touch-btn{
+  width:52px;height:52px;
+  background:rgba(255,255,255,0.08);
+  border:1.5px solid rgba(255,255,255,0.15);
+  border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  color:rgba(255,255,255,0.5);
+  font-size:20px;
+  -webkit-tap-highlight-color:transparent;
+  transition:all 0.1s;
+  backdrop-filter:blur(4px);
+  cursor:pointer;
+}
+.touch-btn:active,.touch-btn.pressed{
+  background:rgba(255,180,70,0.2);
+  border-color:rgba(255,180,70,0.4);
+  color:rgba(255,180,70,0.8);
+  transform:scale(0.92);
+}
+.touch-action{
+  pointer-events:auto;
+  display:flex;gap:6px;
+}
+.touch-btn.btn-action{
+  width:56px;height:56px;
+  font-size:12px;
+  font-family:'Gaegu',cursive;
+  font-weight:700;
+}
+
+/* ============================================
+   GAME OVER / EFFECTS
+   ============================================ */
+.screen-flash{
+  position:absolute;inset:0;z-index:90;
+  pointer-events:none;display:none;
+}
+.screen-flash.red{
+  background:rgba(255,30,30,0.3);
+  animation:flashOut 0.3s forwards;
+  display:block;
+}
+@keyframes flashOut{from{opacity:1}to{opacity:0}}
+
+.screen-shake{animation:shakeAnim 0.4s ease-out}
+@keyframes shakeAnim{
+  0%,100%{transform:translate(-50%,-50%)}
+  15%{transform:translate(calc(-50% + 6px),calc(-50% - 3px))}
+  30%{transform:translate(calc(-50% - 6px),calc(-50% + 3px))}
+  45%{transform:translate(calc(-50% + 4px),calc(-50% + 4px))}
+  60%{transform:translate(calc(-50% - 3px),calc(-50% - 3px))}
+  75%{transform:translate(calc(-50% + 2px),calc(-50% + 1px))}
+}
+
+/* GAME OVER overlay */
+.gameover-overlay{
+  position:absolute;inset:0;z-index:130;
+  display:none;flex-direction:column;
+  align-items:center;justify-content:center;
+  background:rgba(120,10,10,0.88);
+  backdrop-filter:blur(6px);
+}
+.gameover-overlay.show{display:flex}
+.gameover-title{
+  font-family:'Black Han Sans',sans-serif;
+  font-size:36px;color:#fff;
+  text-shadow:0 4px 12px rgba(0,0,0,0.5);
+}
+.gameover-msg{
+  font-family:'Gaegu',cursive;
+  font-size:15px;color:rgba(255,255,255,0.85);
+  text-align:center;padding:0 30px;
+  margin-top:8px;
+}
+.gameover-btn{
+  margin-top:24px;
+  padding:12px 36px;
+  background:#fff;color:#8b1a1a;
+  border:none;border-radius:24px;
+  font-family:'Black Han Sans',sans-serif;
+  font-size:15px;cursor:pointer;
+}
+.gameover-btn:active{transform:scale(0.95)}
+
+/* ============================================
+   FLOATING PARTICLES
+   ============================================ */
+.particle{
+  position:absolute;pointer-events:none;z-index:15;
+  animation:particleUp 1.5s ease-out forwards;
+}
+@keyframes particleUp{
+  0%{opacity:1;transform:translateY(0) scale(1)}
+  100%{opacity:0;transform:translateY(-50px) scale(0.4)}
+}
+
+/* Question marks for dog */
+.q-marks{
+  position:absolute;top:-20px;left:50%;
+  transform:translateX(-50%);
+  font-family:'Gaegu',cursive;
+  font-size:16px;font-weight:700;
+  color:#ffb347;
+  opacity:0;
+  animation:qPop 0.5s ease-out forwards;
+}
+@keyframes qPop{
+  0%{opacity:0;transform:translateX(-50%) translateY(5px) scale(0.5)}
+  60%{opacity:1;transform:translateX(-50%) translateY(-5px) scale(1.1)}
+  100%{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
+}
+
+/* Exclamation */
+.excl-mark{
+  position:absolute;top:-24px;left:50%;
+  transform:translateX(-50%);
+  font-size:20px;font-weight:900;
+  color:#e74c3c;
+  opacity:0;
+  animation:exclPop 0.3s ease-out forwards;
+}
+@keyframes exclPop{
+  0%{opacity:0;transform:translateX(-50%) scale(0) translateY(10px)}
+  60%{opacity:1;transform:translateX(-50%) scale(1.3) translateY(-5px)}
+  100%{opacity:1;transform:translateX(-50%) scale(1) translateY(0)}
+}
+
+/* Heart for cute moments */
+.heart-float{
+  position:absolute;z-index:15;pointer-events:none;
+  font-size:14px;
+  animation:heartFloat 2s ease-out forwards;
+}
+@keyframes heartFloat{
+  0%{opacity:1;transform:translateY(0) scale(0.5)}
+  50%{opacity:1;transform:translateY(-20px) scale(1)}
+  100%{opacity:0;transform:translateY(-40px) scale(0.6)}
+}
+
+/* Snore Z's */
+.snore-z{
+  position:absolute;z-index:15;pointer-events:none;
+  font-family:'Gaegu',cursive;font-weight:700;
+  color:rgba(255,255,255,0.5);
+  animation:snoreFloat 2s ease-out infinite;
+}
+@keyframes snoreFloat{
+  0%{opacity:0;transform:translate(0,0) scale(0.6) rotate(0deg)}
+  30%{opacity:0.7}
+  100%{opacity:0;transform:translate(15px,-25px) scale(1) rotate(15deg)}
+}
+
+/* ============================================
+   STAGE 2: SECURITY ROOM
+   ============================================ */
+.map-security{position:absolute;inset:0}
+.security-bg{position:absolute;inset:0;background:linear-gradient(180deg,#1a1a28 0%,#222235 60%,#2a2a3a 100%)}
+.security-floor{position:absolute;bottom:0;left:0;right:0;height:22%;background:linear-gradient(180deg,#333345,#2a2a3a);border-top:2px solid #444460}
+.terminal{position:absolute;top:15%;left:50%;transform:translateX(-50%);width:140px;height:90px;background:#111;border:4px solid #444;border-radius:6px;box-shadow:0 0 20px rgba(0,200,100,0.1);z-index:3}
+.terminal-screen{position:absolute;inset:4px;background:#0a1a0a;border-radius:2px;overflow:hidden}
+.terminal-text{padding:6px;font-family:monospace;font-size:6px;color:#00cc66;line-height:1.6;animation:termFlicker 3s infinite}
+@keyframes termFlicker{0%,95%,97%,100%{opacity:1}96%{opacity:0.7}}
+.terminal-scanline{position:absolute;top:0;left:0;right:0;height:2px;background:rgba(0,200,100,0.1);animation:scanline 4s linear infinite}
+@keyframes scanline{from{top:0}to{top:100%}}
+.terminal-stand{position:absolute;bottom:-15px;left:50%;transform:translateX(-50%);width:20px;height:15px;background:#444;clip-path:polygon(20% 0%,80% 0%,100% 100%,0% 100%)}
+.server-rack{position:absolute;top:20%;width:20px;height:55%;background:linear-gradient(180deg,#333,#2a2a2a);border:2px solid #444;border-radius:2px;z-index:2}
+.server-light{width:4px;height:4px;border-radius:50%;margin:6px auto;animation:srvBlink 1.5s infinite}
+.server-light.green{background:#00cc66}
+.server-light.red{background:#cc3333}
+.server-light:nth-child(2){animation-delay:0.3s}
+.server-light:nth-child(3){animation-delay:0.7s}
+@keyframes srvBlink{0%,80%{opacity:1}85%{opacity:0.3}90%{opacity:1}}
+
+/* ============================================
+   STAGE 3: CAGE AREA
+   ============================================ */
+.map-cage{position:absolute;inset:0}
+.cage-bg{position:absolute;inset:0;background:linear-gradient(180deg,#3a2a1a 0%,#4a3a2a 40%,#5a4a3a 100%)}
+.cage-floor{position:absolute;bottom:0;left:0;right:0;height:22%;background:linear-gradient(180deg,#5a4a3a,#4a3a2a);border-top:3px solid #6a5a4a}
+.iron-cage{position:absolute;top:12%;left:15%;right:15%;height:50%;z-index:3}
+.cage-top{position:absolute;top:0;left:0;right:0;height:4px;background:#777;border-radius:2px}
+.cage-bar{position:absolute;top:0;width:4px;height:100%;background:linear-gradient(90deg,#888,#999,#888);border-radius:2px;transition:all 1.2s cubic-bezier(0.4,0,0.2,1)}
+.iron-cage.open .cage-bar{transform:translateY(110%) scaleY(0);opacity:0}
+.caged-ducks{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2;font-size:18px;letter-spacing:2px;white-space:nowrap}
+.broadcast-marker{position:absolute;top:8%;right:8%;z-index:5;background:rgba(0,0,0,0.7);border:2px solid #ff9f1c;border-radius:8px;padding:4px 8px;font-size:10px;color:#ff9f1c;font-family:'Gaegu',cursive;font-weight:700;animation:mkGlow 1.5s ease-in-out infinite alternate}
+@keyframes mkGlow{0%{box-shadow:0 0 4px rgba(255,159,28,0.3)}100%{box-shadow:0 0 12px rgba(255,159,28,0.6)}}
+.duck-dance{display:inline-block;animation:dkDance 0.4s ease-in-out infinite alternate}
+.duck-dance:nth-child(2n){animation-delay:0.1s}
+.duck-dance:nth-child(3n){animation-delay:0.2s}
+@keyframes dkDance{0%{transform:translateY(0) rotate(-8deg)}100%{transform:translateY(-8px) rotate(8deg)}}
+.music-note{position:absolute;z-index:6;pointer-events:none;font-size:16px;animation:noteFloat 2.5s ease-out forwards}
+@keyframes noteFloat{0%{opacity:1;transform:translate(0,0) scale(0.5)}50%{opacity:1;transform:translate(10px,-30px) scale(1)}100%{opacity:0;transform:translate(20px,-60px) scale(0.3)}}
+
+/* ============================================
+   STAGE 4: BOSS ARENA
+   ============================================ */
+.map-boss{position:absolute;inset:0}
+.boss-bg{position:absolute;inset:0;background:linear-gradient(180deg,#1a0808 0%,#2a1010 30%,#3a1515 60%,#2a0a0a 100%)}
+.boss-floor{position:absolute;bottom:0;left:0;right:0;height:22%;background:linear-gradient(180deg,#4a2020,#3a1515);border-top:3px solid #5a2a2a}
+.flame{width:12px;height:20px;background:linear-gradient(0deg,#ff4500,#ff8c00,#ffd700);border-radius:50% 50% 50% 50%/60% 60% 40% 40%;animation:flFlicker 0.3s ease-in-out infinite alternate;position:absolute;z-index:2}
+@keyframes flFlicker{0%{transform:scaleY(1) scaleX(1)}100%{transform:scaleY(1.2) scaleX(0.9)}}
+.lantern{position:absolute;z-index:2;width:18px;height:24px;background:radial-gradient(ellipse at 50% 40%,#e63946,#c0392b,#8b0000);border-radius:50%;box-shadow:0 0 8px rgba(230,57,70,0.3)}
+.lantern::before{content:'';position:absolute;top:-4px;left:50%;transform:translateX(-50%);width:8px;height:4px;background:#ffd700;border-radius:2px}
+.lantern::after{content:'';position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);width:2px;height:6px;background:#ffd700}
+.chain{position:absolute;top:0;z-index:1;width:4px;background:repeating-linear-gradient(180deg,#666 0,#666 4px,#888 4px,#888 8px)}
+
+/* Chef Boss */
+.chef{position:absolute;z-index:8;width:60px;height:80px;bottom:22%;right:15%;animation:chefIdle 2s ease-in-out infinite}
+@keyframes chefIdle{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.chef.hit{animation:chefHit 0.3s ease-out}
+@keyframes chefHit{0%,100%{transform:translateX(0)}25%{transform:translateX(8px)}50%{transform:translateX(-8px)}75%{transform:translateX(4px)}}
+.chef-inner{position:relative;width:100%;height:100%}
+.chef-hat{position:absolute;top:0;left:50%;transform:translateX(-50%);width:30px;height:22px;background:linear-gradient(180deg,#fff,#f0f0f0);border-radius:6px 6px 0 0}
+.chef-hat::before{content:'';position:absolute;bottom:0;left:-4px;right:-4px;height:6px;background:#fff;border-radius:2px}
+.chef-head{position:absolute;top:20px;left:50%;transform:translateX(-50%);width:28px;height:24px;background:radial-gradient(ellipse at 50% 40%,#deb887,#c8a060);border-radius:14px}
+.chef-eye{position:absolute;top:8px;width:4px;height:5px;background:#1a1a1a;border-radius:50%}
+.chef-eye.ce-l{left:7px}
+.chef-eye.ce-r{right:7px}
+.chef-mustache{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:16px;height:4px;background:#4a3520;border-radius:2px}
+.chef-mouth{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);width:10px;height:4px;border-bottom:2px solid #8b4513;border-radius:0 0 5px 5px}
+.chef-body{position:absolute;top:42px;left:50%;transform:translateX(-50%);width:36px;height:30px;background:linear-gradient(180deg,#fff,#f0f0f0);border-radius:8px;border:1px solid #ddd}
+.chef-apron{position:absolute;top:4px;left:50%;transform:translateX(-50%);width:28px;height:24px;background:#eee;border-radius:0 0 6px 6px;border:1px solid #ddd;border-top:none}
+.chef-leg{position:absolute;bottom:0;width:8px;height:12px;background:#333;border-radius:0 0 3px 3px}
+.chef-leg.cl-l{left:10px}
+.chef-leg.cl-r{right:10px}
+.chef-knife{position:absolute;top:48px;width:4px;height:20px;background:linear-gradient(180deg,#ccc,#999);border-radius:1px;z-index:9}
+.chef-knife::after{content:'';position:absolute;bottom:-4px;left:-2px;width:8px;height:6px;background:#8B4513;border-radius:1px}
+.chef-knife.ck-l{left:-4px;transform:rotate(20deg)}
+.chef-knife.ck-r{right:-4px;transform:rotate(-20deg)}
+.boss-hp-wrap{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:50;width:60%;text-align:center;pointer-events:none}
+.boss-name-label{font-family:'Black Han Sans',sans-serif;font-size:11px;color:#e63946;text-shadow:0 1px 4px rgba(0,0,0,0.5)}
+.boss-hp-bar{width:100%;height:8px;background:rgba(255,255,255,0.15);border-radius:4px;overflow:hidden;margin-top:4px}
+.boss-hp-fill{height:100%;background:linear-gradient(90deg,#e63946,#ff6b6b);border-radius:4px;transition:width 0.5s}
+.battle-menu{position:absolute;bottom:80px;left:0;right:0;z-index:110;display:none;flex-wrap:wrap;gap:6px;justify-content:center;padding:0 10px}
+.battle-menu.show{display:flex}
+.battle-btn{padding:10px 14px;background:rgba(0,0,0,0.85);border:2px solid rgba(255,255,255,0.3);border-radius:10px;color:#fff;font-size:13px;font-family:'Gaegu',cursive;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:all 0.15s}
+.battle-btn:active{background:rgba(255,255,255,0.15);transform:scale(0.95)}
+.battle-btn.special{border-color:#ffd700;color:#ffd700;animation:spGlow 1s ease-in-out infinite alternate}
+@keyframes spGlow{0%{box-shadow:none}100%{box-shadow:0 0 10px rgba(255,215,0,0.4)}}
+
+/* Boss dodge system */
+.dodge-prompt{
+  position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);
+  z-index:115;display:none;
+  flex-direction:column;align-items:center;gap:10px;
+}
+.dodge-prompt.show{display:flex}
+.dodge-warning{
+  font-family:'Black Han Sans',sans-serif;
+  font-size:14px;color:#ff6b6b;
+  text-shadow:0 0 10px rgba(255,0,0,0.5);
+  animation:dodgeWarnPulse 0.4s ease-in-out infinite alternate;
+}
+@keyframes dodgeWarnPulse{0%{transform:scale(1);opacity:0.8}100%{transform:scale(1.1);opacity:1}}
+.dodge-direction{
+  font-size:40px;
+  animation:dodgeDirBounce 0.3s ease-in-out infinite alternate;
+}
+@keyframes dodgeDirBounce{0%{transform:translateX(-5px)}100%{transform:translateX(5px)}}
+.dodge-direction.from-right{animation-name:dodgeDirBounceR}
+@keyframes dodgeDirBounceR{0%{transform:translateX(5px)}100%{transform:translateX(-5px)}}
+.dodge-timer-bar{
+  width:160px;height:6px;
+  background:rgba(255,255,255,0.15);
+  border-radius:3px;overflow:hidden;
+}
+.dodge-timer-fill{
+  height:100%;background:linear-gradient(90deg,#ff6b6b,#ff4444);
+  border-radius:3px;
+  transition:width 0.05s linear;
+}
+.dodge-buttons{
+  display:flex;gap:20px;
+}
+.dodge-btn{
+  width:60px;height:60px;
+  background:rgba(0,0,0,0.8);
+  border:3px solid rgba(255,255,255,0.4);
+  border-radius:50%;
+  color:#fff;font-size:24px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  transition:all 0.1s;
+}
+.dodge-btn:active{
+  background:rgba(255,180,70,0.3);
+  border-color:#ffb347;
+  transform:scale(0.9);
+}
+.dodge-btn.correct{
+  background:rgba(0,200,100,0.4);
+  border-color:#66bb6a;
+}
+.dodge-btn.wrong{
+  background:rgba(255,50,50,0.4);
+  border-color:#ff4444;
+}
+/* Projectile */
+.projectile{
+  position:absolute;z-index:12;
+  font-size:28px;
+  pointer-events:none;
+}
+.projectile.from-left{animation:projFromLeft 0.8s ease-in forwards}
+.projectile.from-right{animation:projFromRight 0.8s ease-in forwards}
+@keyframes projFromLeft{
+  0%{left:-10%;top:40%;opacity:1;transform:rotate(0deg)}
+  100%{left:25%;top:55%;opacity:0.3;transform:rotate(360deg)}
+}
+@keyframes projFromRight{
+  0%{right:-10%;top:40%;opacity:1;transform:rotate(0deg)}
+  100%{right:25%;top:55%;opacity:0.3;transform:rotate(-360deg)}
+}
+/* Dodge result text */
+.dodge-result{
+  position:absolute;top:35%;left:50%;transform:translate(-50%,-50%);
+  z-index:116;
+  font-family:'Black Han Sans',sans-serif;
+  font-size:22px;
+  pointer-events:none;
+  animation:resultPop 0.8s ease-out forwards;
+}
+.dodge-result.success{color:#66bb6a;text-shadow:0 0 12px rgba(0,200,100,0.5)}
+.dodge-result.fail{color:#ff4444;text-shadow:0 0 12px rgba(255,0,0,0.5)}
+@keyframes resultPop{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(0.5)}
+  30%{opacity:1;transform:translate(-50%,-50%) scale(1.2)}
+  100%{opacity:0;transform:translate(-50%,-60%) scale(1)}
+}
+/* Round counter */
+.round-counter{
+  position:absolute;top:40px;left:50%;transform:translateX(-50%);
+  z-index:51;
+  font-family:'Gaegu',cursive;font-weight:700;
+  font-size:12px;color:rgba(255,255,255,0.6);
+  pointer-events:none;
+}
+
+/* ============================================
+   EPILOGUE: SUNSET
+   ============================================ */
+.map-epilogue{position:absolute;inset:0}
+.epilogue-sky{position:absolute;inset:0;background:linear-gradient(180deg,#ff6347 0%,#ff8c69 25%,#ffa07a 45%,#ffcc80 65%,#87ceeb 100%)}
+.epilogue-sun{position:absolute;top:25%;left:50%;transform:translateX(-50%);width:60px;height:60px;background:radial-gradient(circle,#fff 0%,#ffd700 30%,#ff8c00 60%,transparent 70%);border-radius:50%;box-shadow:0 0 40px rgba(255,200,0,0.4)}
+.epilogue-river{position:absolute;bottom:0;left:0;right:0;height:28%;background:linear-gradient(180deg,#c8943c 0%,#b8842c 30%,#a0702a 100%);overflow:hidden}
+.river-shimmer{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0,transparent 30px,rgba(255,255,255,0.08) 30px,rgba(255,255,255,0.08) 32px);animation:shimmer 3s linear infinite}
+@keyframes shimmer{from{transform:translateX(0)}to{transform:translateX(32px)}}
+.epilogue-bank{position:absolute;bottom:28%;left:0;right:0;height:6%;background:linear-gradient(180deg,#8B7355,#a08060)}
+.npc-duck-row{position:absolute;bottom:30%;left:0;right:0;z-index:5;text-align:center;font-size:16px;letter-spacing:3px;animation:npcW 1.5s ease-in-out infinite alternate}
+@keyframes npcW{0%{transform:translateY(0)}100%{transform:translateY(-4px)}}
+
+/* Credits */
+.credits-overlay{position:absolute;inset:0;z-index:160;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,0.88);backdrop-filter:blur(8px);text-align:center;padding:20px}
+.credits-overlay.show{display:flex}
+.credits-title{font-family:'Black Han Sans',sans-serif;font-size:28px;color:#ffd700;text-shadow:0 2px 8px rgba(255,215,0,0.3)}
+.credits-text{font-family:'Gaegu',cursive;font-size:14px;color:rgba(255,255,255,0.8);line-height:2.2;margin-top:16px}
+.credits-btn{margin-top:24px;padding:12px 36px;background:#ffd700;color:#1a1a1a;border:none;border-radius:24px;font-family:'Black Han Sans',sans-serif;font-size:15px;cursor:pointer}
+.credits-btn:active{transform:scale(0.95)}
+</style>
+</head>
+<body>
+
+<div id="viewport">
+  <!-- TITLE SCREEN -->
+  <div id="titleScreen" class="screen active">
+    <div class="title-scene">
+      <div class="title-duck-wrap" id="titleDuck"></div>
+      <div class="title-shadow"></div>
+      <div class="title-text">Duckさんの<br>大陸横断救出記</div>
+      <div class="title-sub">綿と血は水よりも濃い</div>
+      <button class="btn-start" id="btnStart">ゲームスタート</button>
+    </div>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div id="gameScreen" class="screen">
+    <div class="map-container" id="mapContainer"></div>
+
+    <!-- HUD -->
+    <div class="game-hud" id="hud">
+      <div class="hud-left">
+        <span class="hud-duck-icon">🪿</span>
+        <div class="hud-hp"><div class="hud-hp-fill" id="hpBar"></div></div>
+      </div>
+      <div class="hud-right" id="hudLabel">プロローグ</div>
+    </div>
+
+    <!-- Dialogue -->
+    <div class="dlg-overlay" id="dlgOverlay">
+      <div class="dlg-box">
+        <div class="dlg-portrait" id="dlgPortrait">🪿</div>
+        <div class="dlg-speaker" id="dlgSpeaker"></div>
+        <div class="dlg-text" id="dlgText"></div>
+        <div class="dlg-indicator"></div>
+      </div>
+    </div>
+
+    <!-- Choice panel -->
+    <div class="choice-panel" id="choicePanel"></div>
+
+    <!-- Stage Banner -->
+    <div class="stage-banner" id="stageBanner">
+      <div class="banner-stage" id="bannerStage"></div>
+      <div class="banner-title" id="bannerTitle"></div>
+      <div class="banner-sub" id="bannerSub"></div>
+    </div>
+
+    <!-- Screen flash -->
+    <div class="screen-flash" id="screenFlash"></div>
+
+    <!-- Game Over -->
+    <div class="gameover-overlay" id="gameoverOverlay">
+      <div class="gameover-title">GAME OVER</div>
+      <div class="gameover-msg" id="gameoverMsg"></div>
+      <button class="gameover-btn" id="gameoverBtn">🔄 もう一度挑戦</button>
+    </div>
+
+    <!-- Battle Menu -->
+    <div class="battle-menu" id="battleMenu"></div>
+
+    <!-- Dodge Prompt -->
+    <div class="dodge-prompt" id="dodgePrompt">
+      <div class="dodge-warning" id="dodgeWarning">⚠️ 攻撃が来る！</div>
+      <div class="dodge-direction" id="dodgeDirection">🫓💨</div>
+      <div class="dodge-timer-bar"><div class="dodge-timer-fill" id="dodgeTimerFill"></div></div>
+      <div class="dodge-buttons">
+        <div class="dodge-btn" id="dodgeLeft">◀</div>
+        <div class="dodge-btn" id="dodgeRight">▶</div>
+      </div>
+    </div>
+
+    <!-- Credits -->
+    <div class="credits-overlay" id="creditsOverlay">
+      <div class="credits-title">🪿 THE END 🪿</div>
+      <div class="credits-text" id="creditsText"></div>
+      <button class="credits-btn" onclick="location.reload()">🔄 最初から</button>
+    </div>
+
+    <!-- Touch Controls -->
+    <div class="touch-controls" id="touchControls">
+      <div class="touch-dpad">
+        <div class="touch-btn" id="btnLeft">◀</div>
+        <div class="touch-btn" id="btnRight">▶</div>
+      </div>
+      <div class="touch-action">
+        <div class="touch-btn btn-action" id="btnAct">quack!</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================
+// ENGINE
+// ============================================
+const $=id=>document.getElementById(id);
+const vp=$('viewport');
+const mapC=$('mapContainer');
+
+const portraits={
+  'Duckさん':'🪿','Quackおじさん':'📱','ナレーション':'📖',
+  '番犬':'🐕','宅配員':'📦','システム':'⚙️',
+  '???':'❓','料理長 王':'👨‍🍳','アヒルたち':'🪿'
+};
+
+const G={
+  hp:100,
+  duckX:0,duckY:0,
+  facingLeft:false,
+  canMove:false,
+  moving:{left:false,right:false},
+  speed:2.5,
+  floorY:0,
+  dlgQueue:[],dlgCb:null,
+  retryFn:null,
+  phase:'title',
+};
+
+// ============================================
+// TITLE SCREEN
+// ============================================
+// Create title duck using the CSS duck
+function createTitleDuck(){
+  const wrap=$('titleDuck');
+  const d=document.createElement('div');
+  d.className='duck-char idle';
+  d.innerHTML=createDuckHTML();
+  wrap.appendChild(d);
+}
+createTitleDuck();
+
+// Petals
+(function(){
+  const ts=$('titleScreen');
+  for(let i=0;i<12;i++){
+    const p=document.createElement('div');
+    p.className='petal';
+    p.style.left=Math.random()*100+'%';
+    p.style.animationDuration=(4+Math.random()*4)+'s';
+    p.style.animationDelay=(Math.random()*5)+'s';
+    p.style.background=['#ffb7c5','#ffd1dc','#fff0f5','#ffc0cb'][Math.floor(Math.random()*4)];
+    p.style.width=(8+Math.random()*8)+'px';
+    p.style.height=p.style.width;
+    ts.appendChild(p);
+  }
+})();
+
+$('btnStart').addEventListener('click',startGame);
+$('btnStart').addEventListener('touchend',e=>{e.preventDefault();startGame()});
+
+function startGame(){
+  if(G.phase!=='title')return;
+  G.phase='game';
+  $('titleScreen').classList.remove('active');
+  $('gameScreen').classList.add('active');
+  prologue();
+}
+
+// ============================================
+// DUCK HTML GENERATOR
+// ============================================
+function createDuckHTML(){
+  return `
+  <div class="duck-inner">
+    <div class="dk-legs">
+      <div class="dk-leg leg-l"><div class="dk-foot"></div></div>
+      <div class="dk-leg leg-r"><div class="dk-foot"></div></div>
+    </div>
+    <div class="dk-tail"></div>
+    <div class="dk-body">
+      <div class="dk-wing"></div>
+      <div class="dk-tag" id="dkTag">MADE IN<br>CHINA</div>
+    </div>
+    <div class="dk-neck"></div>
+    <div class="dk-head">
+      <div class="dk-eye"></div>
+      <div class="dk-blush"></div>
+      <div class="dk-beak"><div class="dk-beak-top"></div></div>
+    </div>
+  </div>`;
+}
+
+// ============================================
+// MAP BUILDERS
+// ============================================
+function buildJapanMap(){
+  mapC.innerHTML=`
+  <div class="map-japan">
+    <div class="japan-sky">
+      <div class="japan-clouds">
+        <div class="cloud cloud-1"></div>
+        <div class="cloud cloud-2"></div>
+      </div>
+      <div class="mountain"></div>
+    </div>
+    <div class="japan-wall">
+      <div class="japan-window">
+      </div>
+      <div class="japan-shelf">
+        <div class="maneki">
+          <div class="maneki-face">
+            <div class="maneki-eye l"></div>
+            <div class="maneki-eye r"></div>
+          </div>
+          <div class="maneki-paw"></div>
+        </div>
+      </div>
+    </div>
+    <div class="japan-floor"></div>
+    <div class="kotatsu">
+      <div class="kotatsu-blanket">
+        <div class="kotatsu-top"></div>
+        <div class="kotatsu-leg kl1"></div>
+        <div class="kotatsu-leg kl2"></div>
+        <div class="mikan"></div>
+        <div class="teacup">
+          <div class="teacup-steam"></div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+  G.floorY=25;// % from bottom
+}
+
+function buildFactoryOutside(){
+  mapC.innerHTML=`
+  <div class="map-factory">
+    <div class="factory-sky"></div>
+    <div class="factory-building">
+      <div class="factory-roof"></div>
+      <div class="factory-chimney">
+        <div class="factory-smoke"></div>
+        <div class="factory-smoke"></div>
+        <div class="factory-smoke"></div>
+      </div>
+      <div class="factory-window" style="top:30px;left:15px"></div>
+      <div class="factory-window" style="top:30px;left:50px"></div>
+      <div class="factory-window" style="top:30px;right:15px"></div>
+      <div class="factory-window" style="top:70px;left:15px"></div>
+      <div class="factory-window" style="top:70px;left:50px"></div>
+      <div class="factory-window" style="top:70px;right:15px"></div>
+      <div class="factory-door">
+        <div class="factory-sign">无敌拳 北京鸭 工厂</div>
+      </div>
+    </div>
+    <div class="lamp-post" style="left:20%">
+      <div class="lamp-head"><div class="lamp-glow"></div></div>
+      <div class="lamp-pole"></div>
+    </div>
+    <div class="lamp-post" style="left:55%">
+      <div class="lamp-head"><div class="lamp-glow"></div></div>
+      <div class="lamp-pole"></div>
+    </div>
+    <div class="cargo-box" style="bottom:22%;left:8%;width:28px;height:22px"></div>
+    <div class="cargo-box" style="bottom:22%;left:13%;width:24px;height:18px"></div>
+    <div class="cargo-box" style="bottom:27%;left:10%;width:20px;height:16px"></div>
+    <div class="factory-ground"></div>
+  </div>`;
+  G.floorY=22;
+}
+
+function buildFactoryInside(){
+  mapC.innerHTML=`
+  <div class="map-factory-in">
+    <div class="factory-in-bg"></div>
+    <div class="steel-beam" style="left:15%"></div>
+    <div class="steel-beam" style="left:50%"></div>
+    <div class="steel-beam" style="right:10%"></div>
+    <div class="pipe" style="top:20%;left:0;width:40%"></div>
+    <div class="pipe" style="top:35%;right:0;width:35%"></div>
+    <div class="hanging-light" style="left:30%">
+      <div class="light-wire"></div>
+      <div class="light-fixture"><div class="light-cone"></div></div>
+    </div>
+    <div class="hanging-light" style="left:65%">
+      <div class="light-wire"></div>
+      <div class="light-fixture"><div class="light-cone"></div></div>
+    </div>
+    <div class="warning-stripe"></div>
+    <div class="conveyor-belt"><div class="conveyor-rollers"></div></div>
+  </div>`;
+  G.floorY=22;
+}
+
+// ============================================
+// DUCK SPAWNER
+// ============================================
+let duckEl=null;
+function spawnDuck(xPercent){
+  if(duckEl)duckEl.remove();
+  duckEl=document.createElement('div');
+  duckEl.className='duck-char idle';
+  duckEl.id='duckChar';
+  duckEl.innerHTML=createDuckHTML();
+  duckEl.style.bottom=G.floorY+'%';
+  duckEl.style.left=xPercent+'%';
+  G.duckX=xPercent;
+  mapC.appendChild(duckEl);
+}
+
+function moveDuckTo(x){
+  G.duckX=x;
+  if(duckEl)duckEl.style.left=x+'%';
+}
+
+function setDuckState(state){
+  if(!duckEl)return;
+  duckEl.classList.remove('idle','walk');
+  duckEl.classList.add(state);
+}
+
+function setDuckFacing(left){
+  if(!duckEl)return;
+  G.facingLeft=left;
+  if(left)duckEl.classList.add('face-left');
+  else duckEl.classList.remove('face-left');
+}
+
+function hideDuck(){if(duckEl)duckEl.style.display='none'}
+function showDuck(){if(duckEl)duckEl.style.display=''}
+
+// Snore Z's for sleeping
+let snoreInterval=null;
+function startSnoring(){
+  if(!duckEl)return;
+  snoreInterval=setInterval(()=>{
+    const z=document.createElement('div');
+    z.className='snore-z';
+    z.textContent='Z';
+    z.style.left='42px';z.style.top='0px';
+    z.style.fontSize=(10+Math.random()*8)+'px';
+    duckEl.appendChild(z);
+    setTimeout(()=>z.remove(),2000);
+  },800);
+}
+function stopSnoring(){
+  if(snoreInterval){clearInterval(snoreInterval);snoreInterval=null}
+}
+
+// ============================================
+// GUARD DOG SPAWNER
+// ============================================
+let dogEl=null;
+function spawnDog(xPercent){
+  if(dogEl)dogEl.remove();
+  dogEl=document.createElement('div');
+  dogEl.className='guard-dog';
+  dogEl.id='guardDog';
+  dogEl.style.bottom=G.floorY+'%';
+  dogEl.style.left=xPercent+'%';
+  dogEl.innerHTML=`
+  <div class="dog-inner">
+    <div class="dog-tail"></div>
+    <div class="dog-leg dl-bl"><div class="dog-paw"></div></div>
+    <div class="dog-leg dl-br"><div class="dog-paw"></div></div>
+    <div class="dog-hip"></div>
+    <div class="dog-body"></div>
+    <div class="dog-chest"></div>
+    <div class="dog-leg dl-fl"><div class="dog-paw"></div></div>
+    <div class="dog-leg dl-fr"><div class="dog-paw"></div></div>
+    <div class="dog-collar"><div class="dog-collar-tag"></div></div>
+    <div class="dog-head">
+      <div class="dog-ear ear-l"></div>
+      <div class="dog-ear ear-r"></div>
+      <div class="dog-brow"></div>
+      <div class="dog-eye"></div>
+      <div class="dog-snout">
+        <div class="dog-nose"></div>
+        <div class="dog-mouth"></div>
+      </div>
+    </div>
+  </div>`;
+  mapC.appendChild(dogEl);
+}
+
+function dogAlert(){
+  if(!dogEl)return;
+  dogEl.classList.add('alert');
+  const e=document.createElement('div');
+  e.className='excl-mark';e.textContent='❗';
+  dogEl.appendChild(e);
+  setTimeout(()=>e.remove(),2000);
+}
+
+function dogQuestion(){
+  if(!dogEl)return;
+  dogEl.classList.add('sniff');
+  const q=document.createElement('div');
+  q.className='q-marks';q.textContent='? ?';
+  dogEl.appendChild(q);
+  setTimeout(()=>{q.remove();dogEl.classList.remove('sniff')},2500);
+}
+
+function removeDog(){
+  if(dogEl){dogEl.remove();dogEl=null}
+}
+
+// ============================================
+// EMS BOX
+// ============================================
+let emsEl=null;
+function spawnEMS(xPercent){
+  if(emsEl)emsEl.remove();
+  emsEl=document.createElement('div');
+  emsEl.className='ems-box';
+  emsEl.style.bottom=G.floorY+'%';
+  emsEl.style.left=xPercent+'%';
+  emsEl.style.display='block';
+  emsEl.innerHTML=`
+  <div class="ems-body">
+    <div class="ems-label">EMS 国際特急<br>JAPAN→CHINA</div>
+    <div class="ems-tape"></div>
+    <div class="ems-stripe"></div>
+  </div>`;
+  mapC.appendChild(emsEl);
+}
+
+// ============================================
+// DIALOGUE SYSTEM
+// ============================================
+function showDialogue(lines,cb){
+  G.dlgQueue=[...lines];
+  G.dlgCb=cb||null;
+  G.canMove=false;
+  nextLine();
+}
+
+function nextLine(){
+  if(!G.dlgQueue.length){
+    closeDlg();
+    return;
+  }
+  const line=G.dlgQueue.shift();
+  $('dlgSpeaker').textContent=line.s||'';
+  $('dlgText').textContent='';
+  $('dlgPortrait').textContent=portraits[line.s]||'💬';
+  $('dlgOverlay').classList.add('show');
+  // Typewriter
+  typewrite($('dlgText'),line.t,0);
+}
+
+let typeTimer=null;
+let typeResolve=null;
+function typewrite(el,text,i){
+  clearTimeout(typeTimer);
+  if(i>=text.length){el.textContent=text;return}
+  el.textContent=text.substring(0,i+1);
+  typeTimer=setTimeout(()=>typewrite(el,text,i+1),25);
+}
+
+function skipType(){
+  clearTimeout(typeTimer);
+  const el=$('dlgText');
+  // show full text instantly - we just keep current text
+}
+
+function closeDlg(){
+  $('dlgOverlay').classList.remove('show');
+  clearTimeout(typeTimer);
+  if(G.dlgCb){const c=G.dlgCb;G.dlgCb=null;c()}
+}
+
+// Click/tap to advance
+function onDlgTap(){
+  if(!$('dlgOverlay').classList.contains('show'))return;
+  // If still typing, skip to end
+  const full=G.dlgQueue.length>0||$('dlgText').textContent.length>0;
+  if(G.dlgQueue.length>0){
+    nextLine();
+  } else {
+    closeDlg();
+  }
+}
+
+$('dlgOverlay').addEventListener('click',onDlgTap);
+$('dlgOverlay').addEventListener('touchend',e=>{e.preventDefault();onDlgTap()});
+
+// ============================================
+// CHOICE SYSTEM
+// ============================================
+function showChoices(title,choices){
+  const panel=$('choicePanel');
+  panel.innerHTML=`<div class="choice-title">${title}</div>`;
+  choices.forEach(c=>{
+    const b=document.createElement('button');
+    b.className='choice-btn';
+    b.textContent=c.text;
+    const handler=e=>{
+      e.preventDefault();
+      panel.classList.remove('show');
+      panel.innerHTML='';
+      c.action();
+    };
+    b.addEventListener('click',handler);
+    b.addEventListener('touchend',handler);
+    panel.appendChild(b);
+  });
+  panel.classList.add('show');
+}
+
+// ============================================
+// BANNER
+// ============================================
+function showBanner(stage,title,sub,dur,cb){
+  $('bannerStage').textContent=stage;
+  $('bannerTitle').textContent=title;
+  $('bannerSub').textContent=sub;
+  // Reset animations
+  const sb=$('stageBanner');
+  sb.classList.remove('show');
+  void sb.offsetWidth;
+  sb.classList.add('show');
+  setTimeout(()=>{sb.classList.remove('show');if(cb)cb()},dur||3000);
+}
+
+// ============================================
+// HUD
+// ============================================
+function showHUD(){$('hud').classList.add('show')}
+function setHUDLabel(t){$('hudLabel').textContent=t}
+function updateHP(){
+  const pct=Math.max(0,G.hp);
+  $('hpBar').style.width=pct+'%';
+  $('hpBar').style.background=pct>30
+    ?'linear-gradient(90deg,#66bb6a,#4caf50)'
+    :'linear-gradient(90deg,#ef5350,#e53935)';
+}
+
+// ============================================
+// EFFECTS
+// ============================================
+function screenFlash(color){
+  const f=$('screenFlash');
+  f.className='screen-flash';
+  void f.offsetWidth;
+  f.classList.add(color);
+  setTimeout(()=>f.className='screen-flash',400);
+}
+function screenShake(){
+  vp.classList.remove('screen-shake');
+  void vp.offsetWidth;
+  vp.classList.add('screen-shake');
+  setTimeout(()=>vp.classList.remove('screen-shake'),500);
+}
+
+function spawnParticle(text,x,y){
+  const p=document.createElement('div');
+  p.className='particle';
+  p.textContent=text;
+  p.style.left=x+'%';p.style.bottom=y+'%';
+  p.style.fontSize=(12+Math.random()*10)+'px';
+  mapC.appendChild(p);
+  setTimeout(()=>p.remove(),1500);
+}
+
+// ============================================
+// GAME OVER
+// ============================================
+function gameOver(msg,retryFn){
+  G.canMove=false;
+  $('gameoverMsg').textContent=msg;
+  $('gameoverOverlay').classList.add('show');
+  G.retryFn=retryFn;
+}
+$('gameoverBtn').addEventListener('click',()=>{
+  $('gameoverOverlay').classList.remove('show');
+  G.hp=100;updateHP();
+  if(G.retryFn)G.retryFn();
+});
+
+// ============================================
+// TOUCH INPUT
+// ============================================
+function setupTouch(el,key){
+  el.addEventListener('touchstart',e=>{e.preventDefault();G.moving[key]=true;el.classList.add('pressed');handleDodge(key)},{passive:false});
+  el.addEventListener('touchend',e=>{e.preventDefault();G.moving[key]=false;el.classList.remove('pressed')});
+  el.addEventListener('touchcancel',()=>{G.moving[key]=false;el.classList.remove('pressed')});
+  el.addEventListener('mousedown',e=>{G.moving[key]=true;el.classList.add('pressed');handleDodge(key)});
+  el.addEventListener('mouseup',()=>{G.moving[key]=false;el.classList.remove('pressed')});
+}
+setupTouch($('btnLeft'),'left');
+setupTouch($('btnRight'),'right');
+
+$('btnAct').addEventListener('touchend',e=>{e.preventDefault();onDlgTap()});
+$('btnAct').addEventListener('click',onDlgTap);
+
+// Keyboard
+const keys={};
+document.addEventListener('keydown',e=>{
+  keys[e.code]=true;
+  if(e.code==='Space'||e.code==='Enter'){e.preventDefault();onDlgTap()}
+  if(e.code==='ArrowLeft'||e.code==='KeyA')handleDodge('left');
+  if(e.code==='ArrowRight'||e.code==='KeyD')handleDodge('right');
+});
+document.addEventListener('keyup',e=>keys[e.code]=false);
+
+// ============================================
+// GAME LOOP
+// ============================================
+function gameLoop(){
+  if(G.canMove&&duckEl){
+    const ml=G.moving.left||keys['ArrowLeft']||keys['KeyA'];
+    const mr=G.moving.right||keys['ArrowRight']||keys['KeyD'];
+    if(ml){
+      G.duckX=Math.max(0,G.duckX-G.speed*0.15);
+      setDuckFacing(true);
+      setDuckState('walk');
+    } else if(mr){
+      G.duckX=Math.min(88,G.duckX+G.speed*0.15);
+      setDuckFacing(false);
+      setDuckState('walk');
+    } else {
+      setDuckState('idle');
+    }
+    duckEl.style.left=G.duckX+'%';
+  }
+  requestAnimationFrame(gameLoop);
+}
+requestAnimationFrame(gameLoop);
+
+// ============================================
+// PROLOGUE
+// ============================================
+function prologue(){
+  buildJapanMap();
+  showHUD();
+  setHUDLabel('プロローグ');
+  G.hp=100;updateHP();
+  spawnDuck(45);
+  setDuckState('idle');
+
+  showBanner('PROLOGUE','お尻の呼び声','日本から中国へ',3000,()=>{
+    // Duck sleeping on kotatsu
+    startSnoring();
+
+    showDialogue([
+      {s:'ナレーション',t:'日本のどこか… リサの暖かいお部屋。こたつの横で平和にお昼寝中のDuckさん…'},
+      {s:'Duckさん',t:'ぐぅ… quack… お寿司の夢だ quack… サーモンが飛んできてる quack…'},
+      {s:'Duckさん',t:'あ〜 ぬいぐるみに生まれてよかった quack… ご飯もいらないし税金もない quack quack〜'},
+    ],()=>{
+      stopSnoring();
+      // TAG ALARM SEQUENCE
+      tagAlarmSequence();
+    });
+  });
+}
+
+function tagAlarmSequence(){
+  const tag=document.querySelector('#dkTag');
+  if(!tag)return;
+
+  // Make tag visible with alarm
+  screenShake();
+  tag.classList.add('visible');
+
+  setTimeout(()=>{
+    showDialogue([
+      {s:'???',t:'ピピピピーー!! 🔴🔴🔴'},
+      {s:'Duckさん',t:'quack?!! お尻が振動してる quack?! 何事だ quack?!'},
+      {s:'Quackおじさん',t:'(WeChatテレパシー) Duckさん… 甥っ子よ… 聞こえるかい…?'},
+      {s:'Quackおじさん',t:'ここは北京の巨大養鶏場だよ… "無敵拳 北京ダックコンビナート"…'},
+      {s:'Quackおじさん',t:'明日の朝には僕たち全員、団体観光客の北京ダック定食になるんだ… quack (涙)'},
+      {s:'Quackおじさん',t:'頼む… 一族を救ってくれ… お尻のタグのRFIDが道を教えてくれるはずだ…'},
+    ],()=>{
+      // Tag fades
+      tag.classList.remove('visible');
+      tag.classList.add('faded');
+
+      showDialogue([
+        {s:'Duckさん',t:'お… おじさん?! quack?! 僕は綿でできてるんだよ!! どうやって助けろって quack!!'},
+        {s:'Duckさん',t:'…でも同じ広東省出身じゃないか… 綿でも肉でも家族は家族だ quack!'},
+        {s:'Duckさん',t:'問題は飛行機代がないことだよね… ぬいぐるみだからお財布がない quack…'},
+        {s:'Duckさん',t:'!!! そうだ quack!! EMS国際特急郵便!! 自分で宅配になればいい quack!! 天才だ!!'},
+      ],()=>{
+        prologueEMS();
+      });
+    });
+  },1200);
+}
+
+function prologueEMS(){
+  // Transition: duck gets into box
+  hideDuck();
+  spawnEMS(42);
+
+  showDialogue([
+    {s:'ナレーション',t:'Duckさんが自らEMSの箱に入ります。ぬいぐるみだから折り畳めます。'},
+    {s:'Duckさん',t:'(箱の中で) 狭い quack… でも綿だから折っても痛くないのが幸い quack…'},
+    {s:'宅配員',t:'あれ？ この箱からquack quackって音がするな… あぁ最近は音の出るおもちゃが多いからな〜'},
+    {s:'ナレーション',t:'🛫 日本 → 中国・北京へ 国際特急配送中… (送料着払い)'},
+    {s:'Duckさん',t:'(ガタガタ) うわぁ quack… 飛行機の貨物室の振動がヤバい quack… 酔いそう quack…'},
+  ],()=>{
+    // Remove EMS, transition to Stage 1
+    if(emsEl)emsEl.remove();
+    setTimeout(()=>stage1(),800);
+  });
+}
+
+// ============================================
+// STAGE 1: 공장 잠입과 위장
+// ============================================
+function stage1(){
+  buildFactoryOutside();
+  setHUDLabel('STAGE 1');
+  spawnDuck(5);
+  showDuck();
+  setDuckState('idle');
+  setDuckFacing(false);
+
+  // Spawn guard dog
+  spawnDog(55);
+
+  showBanner('STAGE 1','工場潜入と変装','北京ダック工場入口',3000,()=>{
+    showDialogue([
+      {s:'ナレーション',t:'EMSの宅配で工場の裏路地に到着！ 箱を破って出てきたDuckさん！'},
+      {s:'Duckさん',t:'quack！ ここが北京か quack！ …なんかチキンの匂いがすごいんだけど quack… 怖い quack…'},
+      {s:'ナレーション',t:'→ 方向キーで移動して工場に近づいてください！'},
+    ],()=>{
+      G.canMove=true;
+      // Watch for duck approaching dog
+      checkDogEncounter();
+    });
+  });
+}
+
+function checkDogEncounter(){
+  const check=setInterval(()=>{
+    if(G.duckX>40){
+      clearInterval(check);
+      G.canMove=false;
+      dogAlert();
+      setTimeout(()=>{
+        showDialogue([
+          {s:'番犬',t:'ワン!! ワンワン!!! (怪しい匂いだ！ アヒルっぽい…洗剤っぽい…)'},
+          {s:'番犬',t:'(クンクンクン) ここに侵入者がいるぞワン！ 動くなワン!!'},
+          {s:'Duckさん',t:'quack?! 番犬だ quack!! ど… どうしよう quack?!'},
+        ],()=>{
+          stage1Choice();
+        });
+      },600);
+    }
+  },100);
+}
+
+function stage1Choice(){
+  showChoices('🐕 番犬が近づいてくる！ どうする？',[
+    {
+      text:'🪿 本物のアヒルのふり！ お尻をフリフリ揺らす',
+      action:()=>stage1_realDuck()
+    },
+    {
+      text:'🧸 ぬいぐるみのふりして棒のように倒れる',
+      action:()=>stage1_playDead()
+    }
+  ]);
+}
+
+function stage1_realDuck(){
+  // Duck wiggles - add wiggle animation temporarily
+  if(duckEl){
+    duckEl.style.animation='none';
+    void duckEl.offsetWidth;
+    duckEl.style.animation='duckWalk 0.2s ease-in-out 6 alternate';
+  }
+
+  showDialogue([
+    {s:'Duckさん',t:'quack！ quack quack!! (全力で本物のアヒル演技中) *お尻フリフリ*'},
+    {s:'番犬',t:'ワン？… (クンクン…)'},
+  ],()=>{
+    dogQuestion();
+    setTimeout(()=>{
+      showDialogue([
+        {s:'番犬',t:'うーん… 最近のアヒルは毛がマイクロファイバーだな… 時代が変わったなワン… (納得)'},
+        {s:'番犬',t:'(あれ？ このアヒル結構高級っぽいぞ…) 失礼しましたワン！ *しっぽを振りながら退場*'},
+        {s:'Duckさん',t:'ふぅ… 騙された quack!! マイクロファイバー綿の威力とはこういうことだ quack quack!! 僕は高級アヒルだ quack！'},
+      ],()=>{
+        // Dog leaves
+        if(dogEl){
+          dogEl.style.transition='left 2s,opacity 2s';
+          dogEl.style.left='100%';
+          dogEl.style.opacity='0';
+          setTimeout(()=>removeDog(),2000);
+        }
+        for(let i=0;i<5;i++) setTimeout(()=>spawnParticle('✨',50+Math.random()*30,30+Math.random()*20),i*200);
+        setTimeout(()=>stage1Enter(),2500);
+      });
+    },800);
+  });
+}
+
+function stage1_playDead(){
+  // Duck falls flat
+  if(duckEl){
+    duckEl.style.transition='transform 0.3s';
+    duckEl.style.transform='rotate(90deg)';
+    setTimeout(()=>{duckEl.style.transition='';},300);
+  }
+
+  showDialogue([
+    {s:'Duckさん',t:'(完璧なぬいぐるみモード ON) … … … (微動だにしない) (もともと無生物だけど)'},
+    {s:'番犬',t:'ワン？ なんだこの白い塊… (足でトントン) ゴミかな？'},
+  ],()=>{
+    dogQuestion();
+    setTimeout(()=>{
+      showDialogue([
+        {s:'番犬',t:'…あれ？ ちょっとこれ良いぬいぐるみじゃないかワン?! 社長に持っていけば褒められそうワン！'},
+        {s:'Duckさん',t:'(くわえられてる…) (quackしちゃダメ… 我慢だDuckさん… 我慢しなきゃ quack…)'},
+        {s:'ナレーション',t:'番犬がDuckさんをくわえて工場の中へ… 結果的に潜入成功？！'},
+        {s:'Duckさん',t:'(よだれついた quack…) (リサに洗濯してもらわなきゃ quack…)'},
+      ],()=>{
+        // Reset duck rotation
+        if(duckEl){
+          duckEl.style.transition='transform 0.3s';
+          duckEl.style.transform='';
+          setTimeout(()=>{duckEl.style.transition='';},300);
+        }
+        removeDog();
+        for(let i=0;i<3;i++) setTimeout(()=>spawnParticle('😮‍💨',40+Math.random()*20,35),i*300);
+        setTimeout(()=>stage1Enter(),1500);
+      });
+    },800);
+  });
+}
+
+function stage1Enter(){
+  // Transition to factory inside
+  buildFactoryInside();
+  spawnDuck(5);
+  showDuck();
+  setDuckState('idle');
+
+  showDialogue([
+    {s:'ナレーション',t:'ベルトコンベアが回る工場内部に潜入成功！'},
+    {s:'Duckさん',t:'うわぁ… 不気味だ quack… このベルトコンベアに乗れば奥に行けそう quack！'},
+    {s:'Duckさん',t:'…でもこのベルトの先にオーブンがあるんじゃないよね quack…？ 😰'},
+  ],()=>{
+    // Auto-ride conveyor
+    G.canMove=false;
+    let cx=5;
+    const cInterval=setInterval(()=>{
+      cx+=0.3;
+      moveDuckTo(cx);
+      setDuckState('idle');
+      // Wobble on conveyor
+      if(duckEl)duckEl.style.transform=`rotate(${Math.sin(cx*0.5)*3}deg)`;
+      if(cx>85){
+        clearInterval(cInterval);
+        if(duckEl)duckEl.style.transform='';
+        showDialogue([
+          {s:'Duckさん',t:'quack！ ここが工場の奥だ quack！ どこかからアヒルの鳴き声が聞こえる quack！'},
+          {s:'Duckさん',t:'おじさん！ 待ってて quack！ 今行く quack quack!!'},
+          {s:'ナレーション',t:'🎉 STAGE 1 クリア！ Duckさんは工場の奥深くに潜入成功！'},
+          {s:'ナレーション',t:'▶ 次のステージ：大混乱の中国語セキュリティシステム…'},
+        ],()=>{
+          showBanner('STAGE 1','CLEAR!','次：大混乱の中国語セキュリティ',3000,()=>stage2());
+        });
+      }
+    },30);
+  });
+}
+
+// ============================================
+// MAP BUILDERS: Stage 2-4, Epilogue
+// ============================================
+function buildSecurityRoom(){
+  mapC.innerHTML=`
+  <div class="map-security">
+    <div class="security-bg"></div>
+    <div class="server-rack" style="left:5%">
+      <div class="server-light green"></div><div class="server-light red"></div>
+      <div class="server-light green"></div><div class="server-light red"></div>
+    </div>
+    <div class="server-rack" style="right:5%">
+      <div class="server-light red"></div><div class="server-light green"></div>
+      <div class="server-light green"></div><div class="server-light red"></div>
+    </div>
+    <div class="terminal">
+      <div class="terminal-screen">
+        <div class="terminal-scanline"></div>
+        <div class="terminal-text">
+          > SECURITY SYSTEM v3.2<br>
+          > 无敌拳 北京鸭 工厂<br>
+          > PASSWORD REQUIRED...<br>
+          > ACCESS: 🔒 LOCKED<br>
+          > _
+        </div>
+      </div>
+      <div class="terminal-stand"></div>
+    </div>
+    <div class="security-floor"></div>
+  </div>`;
+  G.floorY=22;
+}
+
+function buildCageArea(){
+  mapC.innerHTML=`
+  <div class="map-cage">
+    <div class="cage-bg"></div>
+    <div class="iron-cage" id="ironCage">
+      <div class="cage-top"></div>
+      ${Array.from({length:10},(_,i)=>`<div class="cage-bar" style="left:${i*11}%"></div>`).join('')}
+    </div>
+    <div class="caged-ducks" id="cagedDucks">🪿🪿🪿🪿🪿🪿🪿🪿</div>
+    <div class="broadcast-marker" id="bcMarker">📻 放送室</div>
+    <div class="cage-floor"></div>
+  </div>`;
+  G.floorY=22;
+}
+
+function buildBossArena(){
+  mapC.innerHTML=`
+  <div class="map-boss">
+    <div class="boss-bg"></div>
+    <div class="chain" style="left:10%;height:40%"></div>
+    <div class="chain" style="right:10%;height:50%"></div>
+    <div class="lantern" style="top:5%;left:20%"></div>
+    <div class="lantern" style="top:8%;right:20%"></div>
+    <div class="flame" style="bottom:22%;left:5%"></div>
+    <div class="flame" style="bottom:22%;right:5%"></div>
+    <div class="flame" style="bottom:22%;left:48%"></div>
+    <div class="boss-hp-wrap" id="bossHpWrap">
+      <div class="boss-name-label">🔪 料理長・王(ワン) 🔪</div>
+      <div class="boss-hp-bar"><div class="boss-hp-fill" id="bossHpFill"></div></div>
+    </div>
+    <div class="boss-floor"></div>
+  </div>`;
+  G.floorY=22;
+}
+
+function buildEpilogue(){
+  mapC.innerHTML=`
+  <div class="map-epilogue">
+    <div class="epilogue-sky"></div>
+    <div class="epilogue-sun"></div>
+    <div class="epilogue-bank"></div>
+    <div class="npc-duck-row" id="npcDucks">🪿🪿🪿🪿🪿🪿🪿🪿🪿🪿🪿🪿🪿🪿🪿</div>
+    <div class="epilogue-river"><div class="river-shimmer"></div></div>
+  </div>`;
+  G.floorY=34;
+}
+
+// ============================================
+// STAGE 2: 中国語セキュリティシステム
+// ============================================
+function stage2(){
+  buildSecurityRoom();
+  setHUDLabel('STAGE 2');
+  spawnDuck(20);
+  showDuck();
+  setDuckState('idle');
+  G.hp=100;updateHP();
+
+  showBanner('STAGE 2','大混乱の中国語セキュリティ','工場内部',3000,()=>{
+    showDialogue([
+      {s:'ナレーション',t:'親戚たちが閉じ込められているメインケージへ行くには、中央制御室のセキュリティを解除しなければ！'},
+      {s:'Duckさん',t:'なに… パスワードを入力しろって？！ 僕、中国語わからないんだけど quack!! 😱'},
+      {s:'Duckさん',t:'(お尻のタグを見ながら) …あ、待って、僕 MADE IN CHINA じゃん。DNAに刻まれてるはず quack！'},
+      {s:'システム',t:'🔒 【警告】パスワードを入力してください。チャンスは3回です。'},
+    ],()=>{
+      stage2Quiz();
+    });
+  });
+}
+
+function stage2Quiz(){
+  showChoices('🔒 セキュリティ解除パスワードを選べ！',[
+    {text:'🍗 北京烤鸭 (ベイジン・カオヤー ＝ 北京ダック)',action:()=>{
+      screenShake();screenFlash('red');
+      G.hp-=50;updateHP();
+      showDialogue([
+        {s:'システム',t:'❌ 不正解！ 【オーブン予熱開始】 🔥🔥🔥'},
+        {s:'Duckさん',t:'quack quack quack!! 床が熱くなってる!! 綿が溶ける quack!! 🔥😱'},
+      ],()=>{
+        if(G.hp<=0){gameOver('Duckさんがカリカリに焼かれました… 北京ダック完成 quack… 🍗',stage2);return}
+        stage2Quiz2();
+      });
+    }},
+    {text:'🌶️ 麻辣鸭脖 (マーラー・ヤーボー ＝ マーラーアヒル首)',action:()=>{
+      screenShake();screenFlash('red');
+      G.hp-=50;updateHP();
+      showDialogue([
+        {s:'システム',t:'❌ 不正解！ 【首伸ばし機作動】 ⚙️'},
+        {s:'Duckさん',t:'quack?! 首が伸びてる!! キリンアヒルになっちゃう quack?! 😱'},
+      ],()=>{
+        if(G.hp<=0){gameOver('Duckさんの首が無限に伸びました… マーラーアヒル首おかわり自由 quack… 🌶️',stage2);return}
+        stage2Quiz2();
+      });
+    }},
+    {text:'🛁 我爱洗澡 (ウォ・アイ・シーザオ ＝ お風呂だいすき)',action:()=>stage2Correct()}
+  ]);
+}
+
+function stage2Quiz2(){
+  showChoices('🔒 もう一度選べ！ (残りチャンス減少！)',[
+    {text:'🍗 北京烤鸭 (ベイジン・カオヤー)',action:()=>{
+      gameOver('Duckさんがついにオーブンに入りました… 美味しい北京ダックの誕生 quack… 🍗',stage2);
+    }},
+    {text:'🛁 我爱洗澡 (ウォ・アイ・シーザオ)',action:()=>stage2Correct()},
+    {text:'🌶️ 麻辣鸭脖 (マーラー・ヤーボー)',action:()=>{
+      gameOver('Duckさんの首が永遠に伸びました… マーラーアヒル首おかわり自由 quack… 🌶️',stage2);
+    }}
+  ]);
+}
+
+function stage2Correct(){
+  showDialogue([
+    {s:'システム',t:'✅ 正解！ 🛁 ♪ ウォ〜 アイ〜 シーザオ〜 お肌つるつる〜 ♪'},
+    {s:'ナレーション',t:'♪ 可愛いお風呂の歌が鳴り響き、アヒルのおもちゃがプカプカ浮かびます〜 🐤🛁'},
+    {s:'Duckさん',t:'おお!! ドアが開いた quack!! やっぱり僕は骨の髄まで中国アヒルだからDNAで当てた quack！ 😎'},
+    {s:'Duckさん',t:'(実はまぐれなのは秘密 quack…)'},
+  ],()=>{
+    for(let i=0;i<5;i++)setTimeout(()=>spawnParticle('🐤',30+Math.random()*40,30+Math.random()*20),i*300);
+    setTimeout(()=>stage3(),2000);
+  });
+}
+
+// ============================================
+// STAGE 3: サボタージュと脱出
+// ============================================
+function stage3(){
+  buildCageArea();
+  setHUDLabel('STAGE 3');
+  spawnDuck(8);
+  showDuck();
+  setDuckState('idle');
+  G.hp=100;updateHP();
+
+  showBanner('STAGE 3','サボタージュと脱出','養鶏場エリア',3000,()=>{
+    showDialogue([
+      {s:'ナレーション',t:'ついに何万羽もの親戚アヒルたちを発見したDuckさん!!'},
+      {s:'Duckさん',t:'quack!! みなさん!! 僕です！ 日本から来たぬいぐるみの従兄弟Duckさんです quack!!'},
+      {s:'アヒルたち',t:'quack? quack quack?? (なんでこんなにフワフワなの？) (ラベルが高級だ) (マイクロファイバーアヒルだ！)'},
+      {s:'Duckさん',t:'鉄格子を開けた quack！ みんな出て quack!!'},
+    ],()=>{
+      const cage=document.getElementById('ironCage');
+      if(cage)cage.classList.add('open');
+      setTimeout(()=>{
+        showDialogue([
+          {s:'アヒルたち',t:'quack… quack (涙)… (怖くて出られない…) (足が震える quack…)'},
+          {s:'Duckさん',t:'quack?! なんで出ないの!! ドア開けたじゃん quack!!'},
+          {s:'Quackおじさん',t:'甥っ子よ… みんな長く閉じ込められていて怖がっているんだ quack…'},
+          {s:'Duckさん',t:'うーん… アヒルの本能を刺激する方法が必要だ quack… 🤔'},
+          {s:'Duckさん',t:'!! あそこに放送室がある quack！ → 方向キーで放送室へ！ ▶️'},
+        ],()=>{
+          G.canMove=true;
+          const chk=setInterval(()=>{
+            if(G.duckX>75){
+              clearInterval(chk);
+              G.canMove=false;
+              stage3Broadcast();
+            }
+          },100);
+        });
+      },1500);
+    });
+  });
+}
+
+function stage3Broadcast(){
+  showChoices('📻 放送室に到着！ 何を流す？',[
+    {text:'💃 広場ダンスミュージック (中国おばちゃんのソウルミュージック)',action:()=>stage3Dance()},
+    {text:'🛁 ウォ・アイ・シーザオ (さっきのお風呂の歌)',action:()=>{
+      showDialogue([
+        {s:'ナレーション',t:'♪ ウォ〜 アイ〜 シーザオ〜 ♪ …アヒルたちが首をかしげて…'},
+        {s:'アヒルたち',t:'quack? (これは違う…) (お風呂はトラウマだ quack…) (洗浄工程を思い出す…)'},
+        {s:'Duckさん',t:'あ… アヒルにとってお風呂の歌はトラウマだったのか quack… もう一回選ぼう！'},
+      ],()=>stage3Broadcast());
+    }},
+    {text:'🎤 Duckさんが自分で歌う',action:()=>{
+      showDialogue([
+        {s:'Duckさん',t:'♪ quack quack quack〜 quack quack quack quack〜 quack！ ♪ (音程崩壊)'},
+        {s:'アヒルたち',t:'………quack。(史上最悪の騒音公害だ quack)'},
+        {s:'Quackおじさん',t:'甥っ子よ… それは扇動じゃなくて拷問だよ quack…'},
+      ],()=>stage3Broadcast());
+    }}
+  ]);
+}
+
+function stage3Dance(){
+  showDialogue([
+    {s:'ナレーション',t:'♪♪♪ ズンチャズンチャ!! 広場ダンスミュージックが工場全体に鳴り響く!! ♪♪♪'},
+    {s:'アヒルたち',t:'quack?! quack quack?!! (このリズムは…!!) (体が勝手に…!!) (quack quack!!)'},
+    {s:'ナレーション',t:'アヒルたちが本能的にリズムに合わせてお尻をフリフリし始めます！ 🕺🪿'},
+    {s:'アヒルたち',t:'quack!! quack quack!! (我慢できない!!) (踊らなきゃ!!) *集団広場ダンス開始*'},
+  ],()=>{
+    const cd=document.getElementById('cagedDucks');
+    if(cd){
+      cd.innerHTML='';
+      for(let i=0;i<8;i++){
+        const d=document.createElement('span');
+        d.className='duck-dance';
+        d.textContent='🪿';
+        d.style.animationDelay=(i*0.08)+'s';
+        cd.appendChild(d);
+      }
+    }
+    for(let i=0;i<12;i++){
+      setTimeout(()=>{
+        const n=document.createElement('div');
+        n.className='music-note';
+        n.textContent=['🎵','🎶','💃','🕺','✨'][Math.floor(Math.random()*5)];
+        n.style.left=(10+Math.random()*80)+'%';
+        n.style.top=(20+Math.random()*40)+'%';
+        mapC.appendChild(n);
+        setTimeout(()=>n.remove(),2500);
+      },i*400);
+    }
+    setTimeout(()=>{
+      showDialogue([
+        {s:'ナレーション',t:'何万羽ものアヒルが踊りながら鉄格子の外に飛び出す!! 奇跡のサボタージュ!!'},
+        {s:'Duckさん',t:'行くぞ quack!! みんなで脱出だ quack quack quack!!! 🏃‍♂️🪿🪿🪿'},
+        {s:'Quackおじさん',t:'甥っ子よ… やっぱり広東省の血(綿)は争えないね quack (涙) (感動)'},
+      ],()=>{
+        setTimeout(()=>stage4(),1000);
+      });
+    },3500);
+  });
+}
+
+// ============================================
+// STAGE 4: ボス戦 - 料理長 王(ワン)
+// ============================================
+let chefEl=null;
+function stage4(){
+  buildBossArena();
+  setHUDLabel('BOSS BATTLE');
+  spawnDuck(10);
+  showDuck();
+  setDuckState('idle');
+  G.hp=100;G.bossHp=100;G.tagUsed=false;
+  bossRound=0;
+  updateHP();
+
+  // Spawn chef
+  chefEl=document.createElement('div');
+  chefEl.className='chef';
+  chefEl.id='chefBoss';
+  chefEl.innerHTML=`
+  <div class="chef-inner">
+    <div class="chef-hat"></div>
+    <div class="chef-head">
+      <div class="chef-eye ce-l"></div>
+      <div class="chef-eye ce-r"></div>
+      <div class="chef-mustache"></div>
+      <div class="chef-mouth"></div>
+    </div>
+    <div class="chef-body"><div class="chef-apron"></div></div>
+    <div class="chef-knife ck-l"></div>
+    <div class="chef-knife ck-r"></div>
+    <div class="chef-leg cl-l"></div>
+    <div class="chef-leg cl-r"></div>
+  </div>`;
+  mapC.appendChild(chefEl);
+
+  $('bossHpFill').style.width='100%';
+
+  showBanner('⚔️ BOSS BATTLE ⚔️','料理長・王の怒り','最終決戦',3000,()=>{
+    showDialogue([
+      {s:'料理長 王',t:'どこへ逃げるつもりだ!! このアヒルたちは明日のVIP観光客の特級コースだぞ!!'},
+      {s:'料理長 王',t:'特にお前! そのマイクロファイバーみたいな毛… プレミアムアヒルだな?! 😤🔪'},
+      {s:'Duckさん',t:'僕はアヒルじゃない quack！ あ… ぬいぐるみだって quack！ (アイデンティティ混乱)'},
+      {s:'料理長 王',t:'黙れ!! 小麦粉の皮で捕縛してやる!!! くらえ!! 🫓💨'},
+    ],()=>stage4Battle());
+  });
+}
+
+function updateBossHP(){
+  $('bossHpFill').style.width=Math.max(0,G.bossHp)+'%';
+}
+
+// ===== DODGE-AND-ATTACK BOSS BATTLE =====
+let dodgeTimer=null;
+let dodgeActive=false;
+let currentDodgeDir=null;
+let bossRound=0;
+
+function stage4Battle(){
+  bossRound++;
+  // Every 3 rounds, heal duck a bit
+  if(bossRound>1&&bossRound%3===0&&G.hp<100){
+    G.hp=Math.min(100,G.hp+10);
+    updateHP();
+    spawnParticle('💚',20,45);
+  }
+
+  // Check if tag unlocked
+  if(G.bossHp<=30&&!G.tagUsed){
+    $('battleMenu').classList.remove('show');
+    showDialogue([
+      {s:'Duckさん',t:'quack?! 料理長の動きが鈍くなってる!! 今だ quack!!'},
+      {s:'システム',t:'🏷️ 必殺技が解放された！！'},
+    ],()=>showTagOption());
+    return;
+  }
+
+  // Boss attack phase - dodge!
+  setTimeout(()=>bossAttackPhase(),800);
+}
+
+function bossAttackPhase(){
+  // Choose attack direction (left or right)
+  const fromRight=Math.random()>0.5;
+  currentDodgeDir=fromRight?'left':'right'; // correct dodge direction is opposite
+
+  const attacks=[
+    {emoji:'🫓💨',name:'小麦粉の皮'},
+    {emoji:'🟤💦',name:'甜麺醤'},
+    {emoji:'🔪💨',name:'双刀斬り'},
+  ];
+  const atk=attacks[Math.floor(Math.random()*attacks.length)];
+
+  // Show projectile
+  const proj=document.createElement('div');
+  proj.className='projectile '+(fromRight?'from-right':'from-left');
+  proj.textContent=atk.emoji;
+  mapC.appendChild(proj);
+  setTimeout(()=>proj.remove(),1000);
+
+  // Show dodge prompt
+  const dp=$('dodgePrompt');
+  $('dodgeWarning').textContent=`⚠️ ${atk.name}が${fromRight?'右':'左'}から来る！`;
+  $('dodgeDirection').textContent=atk.emoji;
+  $('dodgeDirection').className='dodge-direction '+(fromRight?'from-right':'from-left');
+  $('dodgeLeft').className='dodge-btn';
+  $('dodgeRight').className='dodge-btn';
+  dp.classList.add('show');
+
+  // Timer - 1.5 seconds to react
+  let timeLeft=100;
+  dodgeActive=true;
+  $('dodgeTimerFill').style.width='100%';
+
+  dodgeTimer=setInterval(()=>{
+    timeLeft-=2;
+    $('dodgeTimerFill').style.width=timeLeft+'%';
+    if(timeLeft<=0){
+      clearInterval(dodgeTimer);
+      dodgeActive=false;
+      dp.classList.remove('show');
+      dodgeFail();
+    }
+  },30);
+}
+
+function handleDodge(dir){
+  if(!dodgeActive)return;
+  dodgeActive=false;
+  clearInterval(dodgeTimer);
+  $('dodgePrompt').classList.remove('show');
+
+  if(dir===currentDodgeDir){
+    dodgeSuccess();
+  } else {
+    dodgeFail();
+  }
+}
+
+function dodgeSuccess(){
+  // Show success result
+  const r=document.createElement('div');
+  r.className='dodge-result success';
+  r.textContent='回避成功！';
+  mapC.appendChild(r);
+  setTimeout(()=>r.remove(),800);
+
+  // Duck dodges (small animation)
+  if(duckEl){
+    const dx=currentDodgeDir==='left'?-8:8;
+    duckEl.style.transition='transform 0.2s';
+    duckEl.style.transform=`translateX(${dx}px)`;
+    setTimeout(()=>{duckEl.style.transform='';duckEl.style.transition='';},300);
+  }
+
+  // Player gets to attack!
+  setTimeout(()=>{
+    showDialogue([
+      {s:'Duckさん',t:'ひらり！ 避けた quack！ 今がチャンスだ quack!!'},
+    ],()=>showAttackMenu());
+  },500);
+}
+
+function dodgeFail(){
+  // Show fail result
+  const r=document.createElement('div');
+  r.className='dodge-result fail';
+  r.textContent='被弾！';
+  mapC.appendChild(r);
+  setTimeout(()=>r.remove(),800);
+
+  screenShake();screenFlash('red');
+  const dmg=10+Math.floor(Math.random()*8);
+  G.hp-=dmg;if(G.hp<0)G.hp=0;
+  updateHP();
+
+  setTimeout(()=>{
+    showDialogue([
+      {s:'料理長 王',t:['くらえ!! 🫓💨','当たれ!! 🔪💨','逃がさんぞ!! 🟤💦'][Math.floor(Math.random()*3)]},
+      {s:'Duckさん',t:G.hp>40?`うわ quack！ ${dmg}ダメージ！ 綿が飛び散った quack！`:'quack(涙)… 綿がどんどん抜けていく… もうボロボロだ quack…'},
+    ],()=>{
+      if(G.hp<=0){
+        gameOver('Duckさんの綿が全部抜けました… 空っぽのぬいぐるみになった quack(涙)',stage4);
+        return;
+      }
+      // Even on fail, player gets a weaker attack
+      showDialogue([
+        {s:'Duckさん',t:'くっ… でもまだやれる quack！ 反撃だ！'},
+      ],()=>showAttackMenu());
+    });
+  },400);
+}
+
+function showAttackMenu(){
+  const menu=$('battleMenu');
+  menu.innerHTML='';
+  const acts=[
+    {text:'💧 噛みつき (15)',action:()=>doAttack(15,'💧','*ガブッ!* (噛んだ quack！)','いてっ！ ぬいぐるみに噛まれた!! 😠')},
+    {text:'☁️ 綿パンチ (12)',action:()=>doAttack(12,'☁️','綿パンチ!! *ぽよん！*','打撃感ゼロなのに気分が悪い!! 😑')},
+    {text:'🥺 甘え攻撃 (20)',action:()=>doAttack(20,'🥺','おねがい〜♡ 王さ〜ん quack〜♡ 🥺✨','こんなの…通用するわけ…(揺らぐ) 😫')},
+  ];
+  acts.forEach(a=>{
+    const b=document.createElement('button');
+    b.className='battle-btn';
+    b.textContent=a.text;
+    const handler=e=>{e.preventDefault();e.stopPropagation();menu.classList.remove('show');a.action()};
+    b.addEventListener('click',handler);
+    b.addEventListener('touchend',handler);
+    menu.appendChild(b);
+  });
+  menu.classList.add('show');
+}
+
+function doAttack(dmg,emoji,duckLine,bossLine){
+  G.bossHp-=dmg;
+  if(G.bossHp<0)G.bossHp=0;
+  updateBossHP();
+  spawnParticle(emoji,70,40);
+  if(chefEl){chefEl.classList.remove('hit');void chefEl.offsetWidth;chefEl.classList.add('hit')}
+
+  showDialogue([
+    {s:'Duckさん',t:duckLine},
+    {s:'料理長 王',t:bossLine},
+    {s:'システム',t:`${emoji} ${dmg}ダメージ！ (残りHP: ${Math.max(0,G.bossHp)}%)`},
+  ],()=>{
+    if(G.bossHp<=0){stage4Victory();return}
+    stage4Battle();
+  });
+}
+
+function showTagOption(){
+  const menu=$('battleMenu');
+  menu.innerHTML='';
+  const b=document.createElement('button');
+  b.className='battle-btn special';
+  b.textContent='🏷️ MADE IN CHINA タグを突きつける！';
+  const handler=e=>{e.preventDefault();menu.classList.remove('show');stage4Tag()};
+  b.addEventListener('click',handler);
+  b.addEventListener('touchend',handler);
+  menu.appendChild(b);
+  menu.classList.add('show');
+}
+
+// Setup dodge button listeners
+$('dodgeLeft').addEventListener('click',()=>handleDodge('left'));
+$('dodgeLeft').addEventListener('touchend',e=>{e.preventDefault();handleDodge('left')});
+$('dodgeRight').addEventListener('click',()=>handleDodge('right'));
+$('dodgeRight').addEventListener('touchend',e=>{e.preventDefault();handleDodge('right')});
+
+function stage4Tag(){
+  $('battleMenu').classList.remove('show');
+  G.tagUsed=true;G.bossHp=0;updateBossHP();
+  screenShake();
+  const tag=document.querySelector('#dkTag');
+  if(tag){tag.classList.remove('faded');tag.classList.add('visible')}
+  showDialogue([
+    {s:'Duckさん',t:'これが… 僕の最後の武器だ quack！ *お尻のタグを突きつける*'},
+    {s:'Duckさん',t:'見よ quack!! MADE IN CHINA — 広東省プレミアム!! 🏷️✨'},
+    {s:'料理長 王',t:'こ… これは?! 伝説の… 一等級広東省プレミアム綿ぬいぐるみ?!'},
+    {s:'料理長 王',t:'こんな高級ぬいぐるみを料理しようとしていたなんて… 俺は… なんてことを… 😭'},
+    {s:'料理長 王',t:'見ろ… この綿の密度… この縫製の精巧さ… これは芸術だ… (感動の涙)'},
+    {s:'システム',t:'🏷️ MADE IN CHINA タグアタック!! 999999ダメージ!! 料理長の戦意完全喪失!!'},
+  ],()=>stage4Victory());
+}
+
+function stage4Victory(){
+  $('battleMenu').classList.remove('show');
+  for(let i=0;i<10;i++)setTimeout(()=>spawnParticle(['✨','🎉','🪿','💛','⭐'][Math.floor(Math.random()*5)],20+Math.random()*60,25+Math.random()*30),i*300);
+  showDialogue([
+    {s:'ナレーション',t:'🎉 料理長・王を倒した!! 勝利!! 🎉'},
+    {s:'料理長 王',t:'(ひざまずいて) このアヒルたちを… 逃がしてやる… 俺も昔はアヒルを愛する人間だったのに…'},
+    {s:'料理長 王',t:'(本当に泣きながら) 子供の頃に飼っていたアヒルの名前は小黄だった… うっうっ…'},
+    {s:'Duckさん',t:'王おじさん… まだ遅くないよ quack… (感動) アヒルカフェでも開いたら quack…'},
+  ],()=>setTimeout(()=>epilogue(),1000));
+}
+
+// ============================================
+// EPILOGUE: 綿と血は水よりも濃い
+// ============================================
+function epilogue(){
+  buildEpilogue();
+  setHUDLabel('EPILOGUE');
+  spawnDuck(35);
+  showDuck();
+  setDuckState('idle');
+
+  showBanner('EPILOGUE','綿と血は水よりも濃い','黄河の夕暮れ',3000,()=>{
+    showDialogue([
+      {s:'ナレーション',t:'赤く染まった黄河の夕日… 何万羽の本物のアヒルと一羽のぬいぐるみアヒルが並んで立っています。'},
+      {s:'Quackおじさん',t:'(涙を流しながら) 甥っ子よ… ありがとう quack…'},
+      {s:'Quackおじさん',t:'お前は綿でいっぱいで、僕らは血と肉でできているけど…'},
+      {s:'Quackおじさん',t:'お前のお尻のタグが証明しているように、僕らはみんな誇り高き大陸の家族だ quack!!'},
+      {s:'ナレーション',t:'♪ 悲しい二胡(にこ)のBGMが流れます… ♪ (朝ドラモード ON)'},
+    ],()=>{
+      for(let i=0;i<8;i++)setTimeout(()=>spawnParticle('😭',15+Math.random()*70,35+Math.random()*15),i*500);
+      setTimeout(()=>{
+        showDialogue([
+          {s:'アヒルたち',t:'(全員号泣) quack (涙涙) quack (涙涙) quack (涙涙) (感動の集団号泣)'},
+          {s:'Duckさん',t:'リサ… 僕、ついに故郷で家族を見つけたよ quack…'},
+          {s:'Duckさん',t:'…でもリサに家出したのがバレたら洗濯機にぶち込まれるんだけど quack…'},
+          {s:'Quackおじさん',t:'それは… 自分でなんとかしなさい quack。(冷淡)'},
+          {s:'Duckさん',t:'quack (涙) おじさんひどい… とにかく！ 今日の教訓は！'},
+          {s:'Duckさん',t:'✨ 綿と血は水よりも濃い!! ✨ (そして Made in China タグは最強だ quack！)'},
+          {s:'ナレーション',t:'🪿 Duckさんの大陸横断救出記 — 完 🪿'},
+        ],()=>{
+          setTimeout(()=>{
+            const co=$('creditsOverlay');
+            $('creditsText').innerHTML=`
+              綿と血は水よりも濃い<br><br>
+              🎬 制作：Duckさんスタジオ<br>
+              🎵 BGM監督：Quackおじさん<br>
+              🔪 ヴィラン演技：料理長・王<br>
+              💕 精神的サポート：リサ<br><br>
+              🏷️ MADE IN CHINA — 広東省プレミアム<br><br>
+              <span style="color:#ffd700;font-size:1.4em">quack！</span>
+            `;
+            co.classList.add('show');
+          },1500);
+        });
+      },3500);
+    });
+  });
+}
+</script>
+</body>
+</html>
